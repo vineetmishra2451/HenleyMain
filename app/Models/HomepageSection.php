@@ -47,11 +47,11 @@ class HomepageSection extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['homepage'])->flush();
+            \App\Support\SafeCache::flush(['homepage']);
         });
 
         static::deleted(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['homepage'])->flush();
+            \App\Support\SafeCache::flush(['homepage']);
         });
     }
 

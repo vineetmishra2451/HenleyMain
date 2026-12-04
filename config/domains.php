@@ -18,6 +18,8 @@ return [
     |
     */
 
+    'panel_mode' => env('PANEL_ROUTING_MODE', 'domain'),
+
     'admin' => env('ADMIN_DOMAIN', 'admin.henley.com'),
 
     'vendor' => env('VENDOR_DOMAIN', 'vendor.henley.com'),

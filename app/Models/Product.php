@@ -85,11 +85,11 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['products', 'homepage'])->flush();
+            \App\Support\SafeCache::flush(['products', 'homepage']);
         });
 
         static::deleted(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['products', 'homepage'])->flush();
+            \App\Support\SafeCache::flush(['products', 'homepage']);
         });
     }
 

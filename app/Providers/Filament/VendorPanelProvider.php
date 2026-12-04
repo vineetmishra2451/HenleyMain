@@ -23,10 +23,17 @@ class VendorPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $usePathMode = config('domains.panel_mode', 'domain') === 'path';
+
+        $panel = $panel
             ->id('vendor')
-            ->path('/')
-            ->domain(config('domains.vendor', 'vendor.henley.com') ?: 'vendor.henley.com')
+            ->path($usePathMode ? 'vendor' : '/');
+
+        if (! $usePathMode) {
+            $panel = $panel->domain(config('domains.vendor', 'vendor.henley.com') ?: 'vendor.henley.com');
+        }
+
+        return $panel
             ->brandName('Henley — Vendor')
             ->brandLogo(fn () => view('filament.vendor.logo'))
             ->favicon('/favicon.ico')

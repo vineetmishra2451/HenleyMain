@@ -1,0 +1,66 @@
+# ==============================================================================
+# Render Blueprint — Henley Laravel Backend, Admin Panel & Vendor Panel
+# ==============================================================================
+# Deploy with 1 click in Render Dashboard → New → Blueprint → Select HenleyMain
+#
+# Live URLs after deploy:
+#   • API Base URL:   https://<service>.onrender.com
+#   • Admin Panel:    https://<service>.onrender.com/admin
+#   • Vendor Panel:   https://<service>.onrender.com/vendor
+#   • Razorpay Hook:  https://<service>.onrender.com/api/webhooks/razorpay
+# ==============================================================================
+
+databases:
+  - name: henley-db
+    databaseName: henley
+    user: henley
+    plan: free
+
+services:
+  - type: web
+    name: henley-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: Henley
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: APP_CURRENCY
+        value: INR
+      - key: APP_KEY
+        generateValue: true
+      - key: PANEL_ROUTING_MODE
+        value: path
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: henley-db
+          property: connectionString
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: QUEUE_CONNECTION
+        value: sync
+      - key: FILESYSTEM_DISK
+        value: public
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

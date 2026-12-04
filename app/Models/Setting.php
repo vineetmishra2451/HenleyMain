@@ -31,17 +31,17 @@ class Setting extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            Cache::tags(['settings'])->flush();
+            \App\Support\SafeCache::flush(['settings']);
         });
 
         static::deleted(function (): void {
-            Cache::tags(['settings'])->flush();
+            \App\Support\SafeCache::flush(['settings']);
         });
     }
 
     public static function get(string $key, mixed $default = null): mixed
     {
-        return Cache::tags(['settings'])->remember("setting_{$key}", 86400, function () use ($key, $default) {
+        return \App\Support\SafeCache::remember(['settings'], "setting_{$key}", 86400, function () use ($key, $default) {
             $setting = static::where('key', $key)->first();
             if (! $setting) {
                 return $default;

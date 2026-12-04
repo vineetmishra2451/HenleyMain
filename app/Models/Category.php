@@ -50,13 +50,11 @@ class Category extends Model
     protected static function booted(): void
     {
         static::saved(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['categories'])->flush();
-            \Illuminate\Support\Facades\Cache::tags(['homepage'])->flush();
+            \App\Support\SafeCache::flush(['categories', 'homepage']);
         });
 
         static::deleted(function (): void {
-            \Illuminate\Support\Facades\Cache::tags(['categories'])->flush();
-            \Illuminate\Support\Facades\Cache::tags(['homepage'])->flush();
+            \App\Support\SafeCache::flush(['categories', 'homepage']);
         });
     }
 

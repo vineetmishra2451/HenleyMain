@@ -23,11 +23,18 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $usePathMode = config('domains.panel_mode', 'domain') === 'path';
+
+        $panel = $panel
             ->default()
             ->id('admin')
-            ->path('/')
-            ->domain(config('domains.admin', 'admin.henley.com') ?: 'admin.henley.com')
+            ->path($usePathMode ? 'admin' : '/');
+
+        if (! $usePathMode) {
+            $panel = $panel->domain(config('domains.admin', 'admin.henley.com') ?: 'admin.henley.com');
+        }
+
+        return $panel
             ->brandName('Henley — Admin')
             ->brandLogo(fn () => view('filament.admin.logo'))
             ->favicon('/favicon.ico')

@@ -55,7 +55,7 @@ class Header extends Component
         $allNavLinks = array_merge($leftNavLinks, $rightNavLinks);
 
         /** @var Collection<int, Category> $megaCollections */
-        $megaCollections = Cache::tags(['categories'])->remember('storefront_mega_collections', 3600, function (): Collection {
+        $megaCollections = \App\Support\SafeCache::remember(['categories'], 'storefront_mega_collections', 3600, function (): Collection {
             return Category::where('is_featured', true)
                 ->orderBy('sort_order')
                 ->orderBy('id')
@@ -65,7 +65,7 @@ class Header extends Component
         });
 
         /** @var Collection<int, Category> $menuCategories */
-        $menuCategories = Cache::tags(['categories', 'products'])->remember('storefront_menu_categories_with_products', 3600, function (): Collection {
+        $menuCategories = \App\Support\SafeCache::remember(['categories', 'products'], 'storefront_menu_categories_with_products', 3600, function (): Collection {
             return Category::where('is_featured', true)
                 ->orderBy('sort_order')
                 ->orderBy('id')
@@ -82,7 +82,7 @@ class Header extends Component
         });
 
         /** @var Collection<int, Product> $topMenuProducts */
-        $topMenuProducts = Cache::tags(['products'])->remember('storefront_top_menu_products', 3600, function (): Collection {
+        $topMenuProducts = \App\Support\SafeCache::remember(['products'], 'storefront_top_menu_products', 3600, function (): Collection {
             return Product::withoutGlobalScopes()
                 ->published()
                 ->where(function ($q): void {

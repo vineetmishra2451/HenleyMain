@@ -63,7 +63,7 @@ class SearchOverlay extends Component
                 ->get();
         } else {
             /** @var Collection<int, Category> $featuredCategories */
-            $featuredCategories = Cache::tags(['categories'])->remember('search_featured_categories', 3600, function (): Collection {
+            $featuredCategories = \App\Support\SafeCache::remember(['categories'], 'search_featured_categories', 3600, function (): Collection {
                 return Category::where('is_featured', true)->take(4)->get();
             });
         }
