@@ -140,10 +140,12 @@ export default function ProductCard({
       {/* Card body */}
       <div className="p-2.5 sm:p-4 lg:p-5 space-y-2 sm:space-y-3 flex-1 flex flex-col justify-between text-left">
         <div className="space-y-1 sm:space-y-1.5">
-          {/* Star rating */}
-          <div className="flex justify-start scale-90 sm:scale-100 origin-left">
-            <StarRating rating={rating} reviewCount={reviewCount} />
-          </div>
+          {/* Star rating (shown only when real reviews exist) */}
+          {(reviewCount ?? 0) > 0 && (
+            <div className="flex justify-start scale-90 sm:scale-100 origin-left">
+              <StarRating rating={rating} reviewCount={reviewCount} />
+            </div>
+          )}
 
           {/* Category kicker */}
           {category && (

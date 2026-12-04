@@ -333,16 +333,18 @@ export default function ProductDetailPage({
               {product.subtitle}
             </p>
 
-            {/* Star Rating & Review Anchor */}
-            <div className="flex items-center gap-3 pt-1">
-              <StarRating rating={product.rating} />
-              <a
-                href="#reviews"
-                className="text-xs font-sans text-charcoal/60 hover:text-maroon underline transition-colors"
-              >
-                ({product.reviewCount} Verified Reviews)
-              </a>
-            </div>
+            {/* Star Rating & Review Anchor (shown only when real reviews exist) */}
+            {product.reviewCount > 0 && (
+              <div className="flex items-center gap-3 pt-1">
+                <StarRating rating={product.rating} />
+                <a
+                  href="#reviews"
+                  className="text-xs font-sans text-charcoal/60 hover:text-maroon underline transition-colors"
+                >
+                  ({product.reviewCount} Verified Reviews)
+                </a>
+              </div>
+            )}
 
             {/* Price Tag with Sale Indicator */}
             <div className="py-2 border-y border-border/80 flex items-baseline justify-between">
@@ -669,45 +671,21 @@ export default function ProductDetailPage({
               Verified Buyer Reviews
             </h2>
           </div>
-          <div className="flex items-center gap-3">
-            <StarRating rating={product.rating} />
-            <span className="text-sm font-sans font-medium text-charcoal">
-              5.0 ({product.reviewCount} Reviews)
-            </span>
-          </div>
+          {product.reviewCount > 0 && (
+            <div className="flex items-center gap-3">
+              <StarRating rating={product.rating} />
+              <span className="text-sm font-sans font-medium text-charcoal">
+                {product.rating.toFixed(1)} ({product.reviewCount} Reviews)
+              </span>
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-          {[
-            {
-              name: "Lady Catherine Vance",
-              date: "August 18, 2026",
-              title: "Unmatched Aroma & Terroir",
-              text: `The purity of ${product.name} is unlike anything found in retail grocers. The porcelain vessel preserves the aroma flawlessly.`,
-            },
-            {
-              name: "Dr. Alistair Finch",
-              date: "August 10, 2026",
-              title: "Essential Daily Ritual",
-              text: `Exceptional micro-lot quality. You can taste the single-origin mountain terroir with every preparation.`,
-            },
-            {
-              name: "Priya Sharma",
-              date: "July 29, 2026",
-              title: "Authentic & Pure",
-              text: `Dispatched quickly in eco-friendly packaging. Truly authentic and full of vibrant natural vitality.`,
-            },
-          ].map((rev) => (
-            <div key={rev.name} className="bg-white rounded-xl border border-border p-6 shadow-subtle space-y-3">
-              <StarRating rating={5} />
-              <h4 className="font-serif text-base text-charcoal">{rev.title}</h4>
-              <p className="text-xs text-charcoal/70 leading-relaxed">{rev.text}</p>
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] font-sans text-charcoal/50">
-                <span>{rev.name}</span>
-                <span>{rev.date}</span>
-              </div>
-            </div>
-          ))}
+        <div className="bg-sand/30 border border-border rounded-xl p-8 text-center space-y-2">
+          <p className="font-serif text-lg text-charcoal">No verified reviews yet</p>
+          <p className="text-xs font-sans text-charcoal/60 max-w-md mx-auto">
+            Verified customer impressions for {product.name} will appear here once patrons complete their harvest orders.
+          </p>
         </div>
       </section>
 

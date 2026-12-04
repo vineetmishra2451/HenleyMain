@@ -20,8 +20,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Henley — Design System Preview",
-  description: "Design tokens & primitive components for the Henley luxury herbal-tea storefront.",
+  title: "Henley — Pure Leaf. Pure Intent.",
+  description: "Single-estate Himalayan orthodox teas, organic whole spices, and heirloom botanicals sealed at source.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

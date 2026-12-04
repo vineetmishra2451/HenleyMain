@@ -5,6 +5,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Button from "@/components/Button";
 import { useCart } from "@/components/CartProvider";
+import { apiFetch } from "@/utils/apiClient";
+import { getAuthenticatedUser, fetchAccountDashboard } from "@/utils/authService";
 import {
   getSavedLocation,
   checkPincodeAvailability,
@@ -14,20 +16,99 @@ import {
   getActiveReferralCode,
   clearActiveReferralCode,
   validateReferralCode,
-  getWalletBalance,
-  deductWalletCredit,
   ReferralValidationResult,
   getUserReferralCode,
 } from "@/utils/referralService";
 
+interface StorefrontConfig {
+  store: {
+    name: string;
+    currency: string;
+    currency_symbol: string;
+  };
+  shipping: {
+    free_threshold_inr: number;
+    standard_rate_inr: number;
+  };
+  tax: {
+    gst_rate_percent: number;
+  };
+  razorpay: {
+    configured: boolean;
+    mode: string;
+    key_id: string | null;
+    cod_enabled: boolean;
+    currency: string;
+    store_name: string;
+  };
+}
+
+interface ConfirmedOrder {
+  orderNumber: string;
+  paymentId?: string;
+  paymentStatus: string;
+  grandTotal: number;
+}
+
+interface RazorpayResponse {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayInstance {
+  open: () => void;
+  on: (event: string, cb: (resp: { error?: { description?: string } }) => void) => void;
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+  }
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+    if (window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true));
+      existing.addEventListener("error", () => resolve(false));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function CheckoutPage() {
   const { items, numericSubtotal, subtotal, clearCart } = useCart();
-  const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "netbanking" | "cod">("upi");
-  const [orderPlaced, setOrderPlaced] = useState(false);
 
-  // Delivery destination state
-  const [shippingCity, setShippingCity] = useState("Mumbai");
-  const [shippingPin, setShippingPin] = useState("400050");
+  const [config, setConfig] = useState<StorefrontConfig | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"upi" | "card" | "netbanking" | "cod">("upi");
+  const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrder | null>(null);
+
+  // Customer & Delivery form state (no hardcoded demo values)
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
+  const [shippingCity, setShippingCity] = useState("");
+  const [shippingState, setShippingState] = useState("");
+  const [shippingPin, setShippingPin] = useState("");
   const [locationResult, setLocationResult] = useState<LocationServiceResult | null>(null);
 
   // Referral state
@@ -36,29 +117,66 @@ export default function CheckoutPage() {
   const [referralError, setReferralError] = useState<string | null>(null);
   const [isApplyingReferral, setIsApplyingReferral] = useState(false);
 
-  // Customer Wallet State
-  const [walletBalance, setWalletBalance] = useState(1200);
+  // Customer Wallet State (only for signed-in users with real balance)
+  const [walletBalance, setWalletBalance] = useState(0);
   const [useWalletCredit, setUseWalletCredit] = useState(false);
 
-  // Load saved location and check for URL referral
+  // Submission state
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
   useEffect(() => {
+    // Load live Razorpay & shipping/tax configuration from Laravel
+    apiFetch<StorefrontConfig>("/api/storefront/config")
+      .then((cfg) => {
+        setConfig(cfg);
+        if (!cfg.razorpay.configured && cfg.razorpay.cod_enabled) {
+          setPaymentMethod("cod");
+        }
+      })
+      .catch(() => {
+        // Ignore transient config load errors
+      });
+
+    // Preload Razorpay script in background
+    loadRazorpayScript();
+
+    // Load saved location if user selected one in header/modal
     const loc = getSavedLocation();
     if (loc) {
       if (loc.city) setShippingCity(loc.city);
+      if (loc.state) setShippingState(loc.state);
       if (loc.pincode) setShippingPin(loc.pincode);
       setLocationResult(loc);
-    } else {
-      checkPincodeAvailability("400050").then(setLocationResult);
     }
 
-    setWalletBalance(getWalletBalance());
+    // Load signed-in customer profile, saved address, and real wallet balance
+    const authUser = getAuthenticatedUser();
+    if (authUser) {
+      setCustomerName(authUser.name || "");
+      setCustomerEmail(authUser.email || "");
+      setCustomerPhone(authUser.phone || "");
+      setWalletBalance(authUser.walletBalance || 0);
 
-    // Auto-apply referral code if stored from ?ref=...
+      fetchAccountDashboard()
+        .then((dash) => {
+          setWalletBalance(dash.metrics.walletBalance || 0);
+          if (dash.addresses.length > 0) {
+            const def = dash.addresses[0];
+            setStreetAddress((prev) => prev || def.line1);
+            setShippingCity((prev) => prev || def.city);
+            setShippingState((prev) => prev || def.state);
+            setShippingPin((prev) => prev || def.pincode);
+          }
+        })
+        .catch(() => {});
+    }
+
+    // Auto-apply captured referral code from ?ref=...
     const activeRef = getActiveReferralCode();
-    if (activeRef) {
+    if (activeRef && numericSubtotal > 0) {
       setReferralInput(activeRef);
-      const effectiveAmount = numericSubtotal > 0 ? numericSubtotal : 1999;
-      validateReferralCode(activeRef, effectiveAmount).then((res) => {
+      validateReferralCode(activeRef, numericSubtotal).then((res) => {
         if (res.valid) {
           setAppliedReferral(res);
         }
@@ -66,18 +184,15 @@ export default function CheckoutPage() {
     }
   }, [numericSubtotal]);
 
-  // Handle PIN change in form
   const handlePinBlur = async () => {
     if (shippingPin.length === 6) {
       const res = await checkPincodeAvailability(shippingPin);
       setLocationResult(res);
       if (res.city) setShippingCity(res.city);
+      if (res.state) setShippingState(res.state);
     }
   };
 
-  const baseSubtotal = numericSubtotal > 0 ? numericSubtotal : 1999;
-
-  // Handle Referral Apply
   const handleApplyReferral = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!referralInput.trim()) return;
@@ -85,7 +200,7 @@ export default function CheckoutPage() {
     setReferralError(null);
     setIsApplyingReferral(true);
     try {
-      const res = await validateReferralCode(referralInput, baseSubtotal);
+      const res = await validateReferralCode(referralInput, numericSubtotal);
       if (res.valid) {
         setAppliedReferral(res);
       } else {
@@ -106,26 +221,237 @@ export default function CheckoutPage() {
     clearActiveReferralCode();
   };
 
-  // Calculations
-  const referralDiscount = appliedReferral && appliedReferral.valid ? appliedReferral.discountAmount : 0;
-  const discountedSubtotal = Math.max(0, baseSubtotal - referralDiscount);
-  const shippingCost = discountedSubtotal >= 1000 || discountedSubtotal === 0 ? 0 : 150;
-  const taxAmount = Math.round(discountedSubtotal * 0.05);
-  const preWalletTotal = discountedSubtotal + shippingCost + taxAmount;
+  // Calculations aligned with Admin Platform Settings
+  const freeThreshold = config?.shipping.free_threshold_inr ?? 1500;
+  const standardShipping = config?.shipping.standard_rate_inr ?? 90;
+  const gstRate = config?.tax.gst_rate_percent ?? 5;
 
+  const referralDiscount = appliedReferral?.valid ? appliedReferral.discountAmount : 0;
+  const discountedSubtotal = Math.max(0, numericSubtotal - referralDiscount);
+  const shippingCost =
+    discountedSubtotal >= freeThreshold || discountedSubtotal === 0 ? 0 : standardShipping;
+  const taxAmount = Math.round(discountedSubtotal * (gstRate / 100));
+  const preWalletTotal = discountedSubtotal + shippingCost + taxAmount;
   const appliedWalletCredit = useWalletCredit ? Math.min(walletBalance, preWalletTotal) : 0;
   const grandTotal = Math.max(0, preWalletTotal - appliedWalletCredit);
 
+  const razorpayConfigured = config?.razorpay.configured ?? false;
+  const codEnabled = config?.razorpay.cod_enabled ?? true;
   const myCode = getUserReferralCode();
-  const shareUrl = typeof window !== "undefined"
-    ? `${window.location.origin}/?ref=${myCode}`
-    : `https://henleytea.com/?ref=${myCode}`;
 
-  const whatsappShare = encodeURIComponent(
-    `I just ordered single-estate botanicals from Henley. Use my code "${myCode}" for flat 10% off your first order above ₹500: ${shareUrl}`
-  );
+  const handlePlaceOrder = async () => {
+    setCheckoutError(null);
 
-  if (orderPlaced) {
+    if (items.length === 0) {
+      setCheckoutError("Your cart is empty. Please add products before checking out.");
+      return;
+    }
+    if (!customerName.trim() || customerName.trim().length < 2) {
+      setCheckoutError("Please enter your full name.");
+      return;
+    }
+    if (!customerEmail.trim() || !/\S+@\S+\.\S+/.test(customerEmail)) {
+      setCheckoutError("Please enter a valid email address for your receipt.");
+      return;
+    }
+    if (!customerPhone.trim() || customerPhone.replace(/\D/g, "").length < 7) {
+      setCheckoutError("Please enter a valid mobile number for dispatch updates.");
+      return;
+    }
+    if (!streetAddress.trim() || streetAddress.trim().length < 4) {
+      setCheckoutError("Please enter your complete street address.");
+      return;
+    }
+    if (!shippingCity.trim()) {
+      setCheckoutError("Please enter your delivery city.");
+      return;
+    }
+    if (!/^[1-9][0-9]{5}$/.test(shippingPin)) {
+      setCheckoutError("Please enter a valid 6-digit Indian PIN code.");
+      return;
+    }
+
+    // Always verify PIN code with backend right before order creation
+    const pinCheck = await checkPincodeAvailability(shippingPin);
+    setLocationResult(pinCheck);
+    if (!pinCheck.serviceable) {
+      setCheckoutError(pinCheck.message);
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      const lineItems = items.map((item) => {
+        const unitPrice = parseFloat(item.price.replace(/[^\d.]/g, "")) || 0;
+        return {
+          id: item.id,
+          name: item.name,
+          variant: item.variant || "Standard",
+          quantity: item.quantity,
+          unit_price: unitPrice,
+        };
+      });
+
+      const orderRes = await apiFetch<{
+        success: boolean;
+        requires_payment: boolean;
+        order: {
+          orderNumber: string;
+          status: string;
+          paymentStatus: string;
+          grandTotal: number;
+        };
+        razorpay: {
+          key_id: string;
+          order_id: string;
+          amount: number;
+          currency: string;
+          name: string;
+          description: string;
+          prefill: { name: string; email: string; contact: string };
+          preferred_method: string | null;
+        } | null;
+      }>("/api/checkout/create-order", {
+        method: "POST",
+        body: JSON.stringify({
+          customer: {
+            name: customerName.trim(),
+            email: customerEmail.trim(),
+            phone: customerPhone.trim(),
+          },
+          shipping: {
+            line_1: streetAddress.trim(),
+            city: shippingCity.trim(),
+            state: shippingState.trim() || pinCheck.state || "India",
+            pincode: shippingPin.trim(),
+          },
+          payment_method: paymentMethod,
+          referral_code: appliedReferral?.valid ? appliedReferral.code : undefined,
+          use_wallet_credit: useWalletCredit,
+          items: lineItems,
+        }),
+      });
+
+      // Cash on Delivery or 100% Store Credit covered
+      if (!orderRes.requires_payment || !orderRes.razorpay) {
+        clearCart();
+        clearActiveReferralCode();
+        setConfirmedOrder({
+          orderNumber: orderRes.order.orderNumber,
+          paymentStatus: orderRes.order.paymentStatus,
+          grandTotal: orderRes.order.grandTotal,
+        });
+        setIsProcessing(false);
+        return;
+      }
+
+      // Online payment via Razorpay Checkout JS
+      const loaded = await loadRazorpayScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error(
+          "Unable to load Razorpay Checkout SDK. Please check your internet connection and try again."
+        );
+      }
+
+      const rzpData = orderRes.razorpay;
+      const orderNumber = orderRes.order.orderNumber;
+
+      const rzp = new window.Razorpay({
+        key: rzpData.key_id,
+        amount: rzpData.amount,
+        currency: rzpData.currency,
+        name: rzpData.name,
+        description: rzpData.description,
+        order_id: rzpData.order_id,
+        prefill: rzpData.prefill,
+        theme: { color: "#4B1421" },
+        handler: async (response: RazorpayResponse) => {
+          try {
+            const verifyRes = await apiFetch<{
+              success: boolean;
+              order: {
+                orderNumber: string;
+                paymentId: string;
+                paymentStatus: string;
+                grandTotal: number;
+              };
+            }>("/api/checkout/verify-payment", {
+              method: "POST",
+              body: JSON.stringify({
+                order_number: orderNumber,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+
+            clearCart();
+            clearActiveReferralCode();
+            setConfirmedOrder({
+              orderNumber: verifyRes.order.orderNumber,
+              paymentId: verifyRes.order.paymentId,
+              paymentStatus: verifyRes.order.paymentStatus,
+              grandTotal: verifyRes.order.grandTotal,
+            });
+          } catch (verifyErr) {
+            setCheckoutError(
+              verifyErr instanceof Error
+                ? verifyErr.message
+                : "Payment verification failed. Please contact support with your payment ID."
+            );
+          } finally {
+            setIsProcessing(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            apiFetch("/api/checkout/payment-failed", {
+              method: "POST",
+              body: JSON.stringify({
+                order_number: orderNumber,
+                razorpay_order_id: rzpData.order_id,
+                reason: "Checkout closed by customer",
+              }),
+            }).catch(() => {});
+            setCheckoutError("Payment window closed before completion. You can retry anytime.");
+            setIsProcessing(false);
+          },
+        },
+      });
+
+      rzp.on("payment.failed", (resp) => {
+        const desc = resp.error?.description || "Payment was declined by your bank or UPI app.";
+        apiFetch("/api/checkout/payment-failed", {
+          method: "POST",
+          body: JSON.stringify({
+            order_number: orderNumber,
+            razorpay_order_id: rzpData.order_id,
+            reason: desc,
+          }),
+        }).catch(() => {});
+        setCheckoutError(desc);
+        setIsProcessing(false);
+      });
+
+      rzp.open();
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error ? err.message : "Unable to process checkout. Please try again."
+      );
+      setIsProcessing(false);
+    }
+  };
+
+  if (confirmedOrder) {
+    const shareUrl =
+      typeof window !== "undefined" && myCode
+        ? `${window.location.origin}/?ref=${myCode}`
+        : "";
+    const whatsappShare = encodeURIComponent(
+      `I just ordered single-estate botanicals from Henley. Use my code "${myCode}" for flat 10% off your first order above ₹500: ${shareUrl}`
+    );
+
     return (
       <div className="min-h-screen bg-ivory text-charcoal flex flex-col justify-between">
         <Header activePath="/checkout" />
@@ -136,50 +462,47 @@ export default function CheckoutPage() {
             </svg>
           </div>
           <p className="text-eyebrow text-gold tracking-widest uppercase">Order Confirmed</p>
-          <h1 className="font-serif text-3xl sm:text-4xl text-charcoal">Your Ritual Has Commenced</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl text-charcoal">
+            Your Ritual Has Commenced
+          </h1>
           <p className="text-sm text-charcoal/70 leading-relaxed">
-            Consignment order <span className="font-mono font-bold text-maroon">HNL-2026-8819</span> has been scheduled for preparation at our Siliguri vault. You will receive dispatch coordinates via WhatsApp.
+            Consignment order{" "}
+            <span className="font-mono font-bold text-maroon">{confirmedOrder.orderNumber}</span>{" "}
+            has been recorded for dispatch.
+            {confirmedOrder.paymentId && (
+              <>
+                <br />
+                Razorpay Payment ID:{" "}
+                <span className="font-mono font-semibold text-charcoal">
+                  {confirmedOrder.paymentId}
+                </span>
+              </>
+            )}
           </p>
 
-          {/* Referral Credit Confirmation Banner */}
-          {appliedReferral && (
-            <div className="p-4 rounded-xl bg-success/10 border border-success/30 text-xs font-sans text-charcoal space-y-1">
-              <p className="font-semibold text-success flex items-center justify-center gap-1.5">
-                <span>🎁 Referral Reward Confirmed</span>
+          {myCode && (
+            <div className="p-6 bg-sand/50 border border-border rounded-2xl text-left space-y-3">
+              <h3 className="font-serif text-lg text-charcoal">
+                Earn 20% on Your Friends&apos; Orders
+              </h3>
+              <p className="text-xs text-charcoal/70 leading-relaxed">
+                Share your personal code{" "}
+                <span className="font-mono font-bold text-maroon">{myCode}</span> with friends for
+                10% off orders above ₹500 and earn 20% store credit!
               </p>
-              <p className="text-charcoal/80">
-                You saved <span className="font-bold">₹{appliedReferral.discountAmount}</span> (10% off). Your referrer ({appliedReferral.referrerName || "Friend"}) will receive{" "}
-                <span className="font-bold text-maroon">₹{appliedReferral.referrerCreditAmount}</span> (20% store credit) in their customer wallet!
-              </p>
-            </div>
-          )}
-
-          {/* Post-Purchase Referral Invitation Card */}
-          <div className="p-6 bg-sand/50 border border-border rounded-2xl text-left space-y-3">
-            <div className="flex items-center gap-2 text-gold">
-              <span className="text-lg">✦</span>
-              <h3 className="font-serif text-lg text-charcoal">Earn 20% on Your Friends&apos; Orders</h3>
-            </div>
-            <p className="text-xs text-charcoal/70 leading-relaxed">
-              Share your personal referral code with friends. They will get <strong className="text-maroon">10% off</strong> on orders above ₹500, and you will earn <strong className="text-maroon">20% of their cart value</strong> in store credit!
-            </p>
-            <div className="flex items-center gap-2 pt-1">
-              <span className="px-3 py-1.5 bg-white border border-border rounded-lg font-mono text-xs font-bold text-maroon">
-                {myCode}
-              </span>
               <a
                 href={`https://api.whatsapp.com/send?text=${whatsappShare}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-[#25D366] text-white text-xs font-sans font-semibold rounded-lg hover:bg-[#25D366]/90 transition"
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-4 bg-[#25D366] text-white text-xs font-sans font-semibold rounded-lg hover:bg-[#25D366]/90 transition"
               >
-                <span>💬 Share on WhatsApp</span>
+                Share on WhatsApp
               </a>
             </div>
-          </div>
+          )}
 
-          <div className="pt-4 flex items-center justify-center gap-4">
-            <a href="/track-order">
+          <div className="pt-4 flex flex-wrap items-center justify-center gap-4">
+            <a href={`/track-order?order=${encodeURIComponent(confirmedOrder.orderNumber)}`}>
               <Button variant="primary">Track Consignment →</Button>
             </a>
             <a href="/shop">
@@ -198,133 +521,215 @@ export default function CheckoutPage() {
 
       <main className="henley-container py-10 lg:py-16">
         <div className="max-w-4xl mx-auto space-y-8">
-          {/* Header */}
           <div className="border-b border-border/80 pb-6">
-            <p className="text-eyebrow text-gold tracking-widest uppercase">Express Reserve Checkout</p>
-            <h1 className="font-serif text-3xl sm:text-4xl text-charcoal mt-1">Direct Procurement Checkout</h1>
-            <p className="text-xs text-charcoal/60 mt-1">Single-origin micro-lot packaging sealed at source.</p>
+            <p className="text-eyebrow text-gold tracking-widest uppercase">
+              Secure Checkout
+            </p>
+            <h1 className="font-serif text-3xl sm:text-4xl text-charcoal mt-1">
+              Complete Your Order
+            </h1>
+            <p className="text-xs text-charcoal/60 mt-1">
+              Single-origin botanical harvests packed fresh at our fulfilment vault.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-            {/* Left: Shipping Details & Payment */}
-            <div className="lg:col-span-7 space-y-6">
-              {/* Shipping Address */}
-              <div className="bg-sand/40 border border-border rounded-xl p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-serif text-lg text-charcoal">1. Delivery Destination</h2>
-                  {locationResult && locationResult.serviceable && (
-                    <span className="text-[11px] font-sans font-medium text-success flex items-center gap-1">
-                      <span>✓</span>
-                      <span>{locationResult.expressAvailable ? "24–48h Express Air" : "3–5 Days Courier"}</span>
-                    </span>
+          {items.length === 0 ? (
+            <div className="bg-sand/40 border border-border rounded-2xl p-12 text-center space-y-4">
+              <h2 className="font-serif text-2xl text-charcoal">Your shopping bag is empty</h2>
+              <p className="text-xs sm:text-sm text-charcoal/65 max-w-md mx-auto">
+                Add single-estate teas, organic whole spices, or artisanal flours to your bag before proceeding to checkout.
+              </p>
+              <a href="/shop" className="inline-block pt-2">
+                <Button variant="primary">Explore Botanical Collection →</Button>
+              </a>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+              {/* Left: Shipping Details & Payment */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="bg-sand/40 border border-border rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-serif text-lg text-charcoal">1. Delivery Destination</h2>
+                    {locationResult?.serviceable && (
+                      <span className="text-[11px] font-sans font-medium text-success flex items-center gap-1">
+                        <span>✓</span>
+                        <span>
+                          {locationResult.expressAvailable ? "24–48h Express Air" : "3–5 Days Courier"}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-sans">
+                    <div>
+                      <label className="block text-charcoal/70 mb-1 font-medium">Full Name *</label>
+                      <input
+                        type="text"
+                        required
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                        placeholder="Recipient full name"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-charcoal/70 mb-1 font-medium">Email Address *</label>
+                      <input
+                        type="email"
+                        required
+                        value={customerEmail}
+                        onChange={(e) => setCustomerEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-charcoal/70 mb-1 font-medium">
+                        Mobile Phone (WhatsApp dispatch updates) *
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        placeholder="+91 98XXXXXXXX"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-charcoal/70 mb-1 font-medium">Street Address *</label>
+                      <input
+                        type="text"
+                        required
+                        value={streetAddress}
+                        onChange={(e) => setStreetAddress(e.target.value)}
+                        placeholder="House / Flat, Building, Street, Locality"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-charcoal/70 mb-1 font-medium">City *</label>
+                      <input
+                        type="text"
+                        required
+                        value={shippingCity}
+                        onChange={(e) => setShippingCity(e.target.value)}
+                        placeholder="City"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-charcoal/70 mb-1 font-medium">PIN Code *</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={6}
+                        value={shippingPin}
+                        onChange={(e) => setShippingPin(e.target.value.replace(/\D/g, ""))}
+                        onBlur={handlePinBlur}
+                        placeholder="6-digit PIN"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg font-mono text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                  </div>
+
+                  {locationResult && !locationResult.serviceable && (
+                    <div className="p-3 bg-danger/10 border border-danger/30 rounded-lg text-xs text-danger font-sans">
+                      {locationResult.message}
+                    </div>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-sans">
-                  <div>
-                    <label className="block text-charcoal/70 mb-1 font-medium">Full Name</label>
-                    <input
-                      type="text"
-                      defaultValue="Ananya Singhal"
-                      className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal focus:outline-none focus:border-maroon"
-                    />
+                {/* Payment Method */}
+                <div className="bg-sand/40 border border-border rounded-xl p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="font-serif text-lg text-charcoal">2. Payment Method</h2>
+                    <span className="text-[10px] font-mono uppercase px-2.5 py-1 rounded-full bg-white border border-border text-charcoal/70">
+                      {razorpayConfigured
+                        ? config?.razorpay.mode === "test"
+                          ? "Razorpay Test Mode"
+                          : "Secured by Razorpay"
+                        : "Razorpay Keys Pending"}
+                    </span>
                   </div>
-                  <div>
-                    <label className="block text-charcoal/70 mb-1 font-medium">Phone (WhatsApp updates)</label>
-                    <input
-                      type="text"
-                      defaultValue="+91 98200 11223"
-                      className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal focus:outline-none focus:border-maroon"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-charcoal/70 mb-1 font-medium">Street Address</label>
-                    <input
-                      type="text"
-                      defaultValue="B-402, Pali Hill Reserve, Bandra West"
-                      className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal focus:outline-none focus:border-maroon"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-charcoal/70 mb-1 font-medium">City</label>
-                    <input
-                      type="text"
-                      value={shippingCity}
-                      onChange={(e) => setShippingCity(e.target.value)}
-                      className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal focus:outline-none focus:border-maroon"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-charcoal/70 mb-1 font-medium">PIN Code</label>
-                    <input
-                      type="text"
-                      maxLength={6}
-                      value={shippingPin}
-                      onChange={(e) => setShippingPin(e.target.value.replace(/[^0-9]/g, ""))}
-                      onBlur={handlePinBlur}
-                      className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal focus:outline-none focus:border-maroon"
-                    />
+
+                  {!razorpayConfigured && (
+                    <div className="p-3 rounded-lg bg-warning/10 border border-warning/30 text-xs font-sans text-charcoal/80">
+                      Online payment (Razorpay) requires API keys in{" "}
+                      <strong>Admin Panel → Platform Settings → Payment</strong>. Cash on Delivery remains available if enabled.
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5">
+                    {[
+                      {
+                        id: "upi" as const,
+                        label: "UPI via Razorpay (Google Pay / PhonePe / Paytm / BHIM)",
+                        badge: "Fastest",
+                        disabled: !razorpayConfigured,
+                      },
+                      {
+                        id: "card" as const,
+                        label: "Credit / Debit Card via Razorpay (Visa, Mastercard, RuPay)",
+                        badge: "Instant",
+                        disabled: !razorpayConfigured,
+                      },
+                      {
+                        id: "netbanking" as const,
+                        label: "NetBanking & Wallets via Razorpay",
+                        disabled: !razorpayConfigured,
+                      },
+                      {
+                        id: "cod" as const,
+                        label: "Cash on Delivery (Pay upon delivery)",
+                        disabled:
+                          !codEnabled || Boolean(locationResult && !locationResult.codAvailable),
+                      },
+                    ].map((method) => (
+                      <label
+                        key={method.id}
+                        className={`
+                          flex items-center justify-between p-3.5 rounded-lg border text-xs font-sans transition-all
+                          ${method.disabled ? "opacity-50 cursor-not-allowed bg-sand/20" : "cursor-pointer"}
+                          ${
+                            paymentMethod === method.id
+                              ? "bg-white border-maroon shadow-xs ring-1 ring-maroon"
+                              : "bg-white/60 border-border hover:bg-white"
+                          }
+                        `}
+                      >
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="payment"
+                            disabled={method.disabled}
+                            checked={paymentMethod === method.id}
+                            onChange={() => setPaymentMethod(method.id)}
+                            className="text-maroon focus:ring-maroon"
+                          />
+                          <span className="font-medium text-charcoal">{method.label}</span>
+                        </div>
+                        {method.badge && (
+                          <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-sand text-gold font-semibold">
+                            {method.badge}
+                          </span>
+                        )}
+                      </label>
+                    ))}
                   </div>
                 </div>
-
-                {locationResult && !locationResult.serviceable && (
-                  <div className="p-3 bg-danger/10 border border-danger/30 rounded-lg text-xs text-danger font-sans">
-                    {locationResult.message}
-                  </div>
-                )}
               </div>
 
-              {/* Payment Method */}
-              <div className="bg-sand/40 border border-border rounded-xl p-6 space-y-4">
-                <h2 className="font-serif text-lg text-charcoal">2. Payment Method</h2>
-                <div className="space-y-2.5">
-                  {[
-                    { id: "upi", label: "UPI Instant (Google Pay / PhonePe / Paytm / BHIM)", badge: "Fastest" },
-                    { id: "card", label: "Credit / Debit Card (Visa, Mastercard, RuPay, Amex)", badge: "Instant" },
-                    { id: "netbanking", label: "NetBanking (HDFC, ICICI, SBI, Axis, etc.)" },
-                    { id: "cod", label: "Cash on Delivery (Standard Verification Required)", disabled: Boolean(locationResult && !locationResult.codAvailable) },
-                  ].map((method) => (
-                    <label
-                      key={method.id}
-                      className={`
-                        flex items-center justify-between p-3.5 rounded-lg border text-xs font-sans transition-all
-                        ${method.disabled ? "opacity-50 cursor-not-allowed bg-sand/20" : "cursor-pointer"}
-                        ${paymentMethod === method.id ? "bg-white border-maroon shadow-xs ring-1 ring-maroon" : "bg-white/60 border-border hover:bg-white"}
-                      `}
-                    >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="radio"
-                          name="payment"
-                          disabled={method.disabled}
-                          checked={paymentMethod === method.id}
-                          onChange={() => setPaymentMethod(method.id as any)}
-                          className="text-maroon focus:ring-maroon"
-                        />
-                        <span className="font-medium text-charcoal">{method.label}</span>
-                      </div>
-                      {method.badge && (
-                        <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-sand text-gold font-semibold">
-                          {method.badge}
-                        </span>
-                      )}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </div>
+              {/* Right: Summary */}
+              <div className="lg:col-span-5 space-y-6">
+                <div className="bg-sand/60 border border-border rounded-xl p-6 space-y-5">
+                  <h2 className="font-serif text-xl text-charcoal pb-3 border-b border-border">
+                    Order Overview
+                  </h2>
 
-            {/* Right: Summary */}
-            <div className="lg:col-span-5 space-y-6">
-              <div className="bg-sand/60 border border-border rounded-xl p-6 space-y-5">
-                <h2 className="font-serif text-xl text-charcoal pb-3 border-b border-border">Order Overview</h2>
-
-                <div className="divide-y divide-border/60 max-h-60 overflow-y-auto text-xs">
-                  {items.length === 0 ? (
-                    <p className="py-3 text-charcoal/60">Cart is empty. Using sample allocation.</p>
-                  ) : (
-                    items.map((item) => (
-                      <div key={item.id} className="py-2.5 flex items-center justify-between">
+                  <div className="divide-y divide-border/60 max-h-60 overflow-y-auto text-xs">
+                    {items.map((item) => (
+                      <div key={`${item.id}-${item.variant}`} className="py-2.5 flex items-center justify-between">
                         <div>
                           <p className="font-medium text-charcoal">{item.name}</p>
                           <p className="text-[11px] text-charcoal/60">
@@ -333,141 +738,149 @@ export default function CheckoutPage() {
                         </div>
                         <span className="font-mono text-charcoal font-semibold">{item.price}</span>
                       </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Referral Code Box */}
-                <div className="p-3.5 bg-white/80 border border-border/80 rounded-xl space-y-2 text-xs font-sans">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-charcoal flex items-center gap-1.5">
-                      <span>🎁</span>
-                      <span>Have a Referral Code?</span>
-                    </span>
-                    <span className="text-[10px] text-gold font-semibold uppercase tracking-wider">
-                      Flat 10% Off
-                    </span>
+                    ))}
                   </div>
 
-                  {appliedReferral ? (
-                    <div className="p-2.5 bg-success/10 border border-success/30 rounded-lg flex items-center justify-between">
-                      <div>
-                        <p className="font-semibold text-success">
-                          Code &ldquo;{appliedReferral.code}&rdquo; Applied
-                        </p>
-                        <p className="text-[11px] text-charcoal/70">
-                          10% discount (-₹{appliedReferral.discountAmount}) · Referrer earns 20% credit
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleRemoveReferral}
-                        className="text-xs text-charcoal/50 hover:text-danger underline ml-2 cursor-pointer"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleApplyReferral} className="flex gap-2">
-                      <input
-                        type="text"
-                        value={referralInput}
-                        onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
-                        placeholder="Enter code (e.g. HENLEY-ANANYA)"
-                        className="flex-1 px-3 py-1.5 bg-white border border-border rounded-lg uppercase font-mono text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-maroon"
-                      />
-                      <button
-                        type="submit"
-                        disabled={isApplyingReferral || !referralInput}
-                        className="px-3 py-1.5 bg-maroon text-ivory rounded-lg text-xs font-semibold hover:bg-maroon/90 disabled:opacity-50 transition cursor-pointer"
-                      >
-                        {isApplyingReferral ? "..." : "Apply"}
-                      </button>
-                    </form>
-                  )}
-
-                  {referralError && (
-                    <p className="text-[11px] text-danger">{referralError}</p>
-                  )}
-                </div>
-
-                {/* Customer Store Credit Wallet Option */}
-                {walletBalance > 0 && (
-                  <div className="p-3.5 bg-sand/40 border border-border/80 rounded-xl space-y-2 text-xs font-sans">
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={useWalletCredit}
-                          onChange={(e) => setUseWalletCredit(e.target.checked)}
-                          className="rounded text-maroon focus:ring-maroon"
-                        />
-                        <span className="font-semibold text-charcoal">Use Store Credit Wallet</span>
-                      </div>
-                      <span className="font-mono font-bold text-maroon">
-                        Available: ₹{walletBalance.toLocaleString("en-IN")}
+                  {/* Referral Code Box */}
+                  <div className="p-3.5 bg-white/80 border border-border/80 rounded-xl space-y-2 text-xs font-sans">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-charcoal">Have a Referral Code?</span>
+                      <span className="text-[10px] text-gold font-semibold uppercase tracking-wider">
+                        Flat 10% Off
                       </span>
-                    </label>
-                  </div>
-                )}
+                    </div>
 
-                {/* Cost Breakdown */}
-                <div className="space-y-2 pt-3 border-t border-border text-xs font-sans">
-                  <div className="flex justify-between text-charcoal/70">
-                    <span>Subtotal</span>
-                    <span className="font-mono">{numericSubtotal > 0 ? (subtotal || `₹${numericSubtotal.toLocaleString("en-IN")}`) : "₹1,999 (Sample Allocation)"}</span>
+                    {appliedReferral ? (
+                      <div className="p-2.5 bg-success/10 border border-success/30 rounded-lg flex items-center justify-between">
+                        <div>
+                          <p className="font-semibold text-success">
+                            Code &ldquo;{appliedReferral.code}&rdquo; Applied
+                          </p>
+                          <p className="text-[11px] text-charcoal/70">
+                            10% discount (-₹{appliedReferral.discountAmount})
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRemoveReferral}
+                          className="text-xs text-charcoal/50 hover:text-danger underline ml-2 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <form onSubmit={handleApplyReferral} className="flex gap-2">
+                        <input
+                          type="text"
+                          value={referralInput}
+                          onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
+                          placeholder="Enter referral code"
+                          className="flex-1 px-3 py-1.5 bg-white border border-border rounded-lg uppercase font-mono text-xs text-charcoal placeholder:text-charcoal/40 focus:outline-none focus:border-maroon"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isApplyingReferral || !referralInput}
+                          className="px-3 py-1.5 bg-maroon text-ivory rounded-lg text-xs font-semibold hover:bg-maroon/90 disabled:opacity-50 transition cursor-pointer"
+                        >
+                          {isApplyingReferral ? "..." : "Apply"}
+                        </button>
+                      </form>
+                    )}
+
+                    {referralError && <p className="text-[11px] text-danger">{referralError}</p>}
                   </div>
 
-                  {referralDiscount > 0 && (
-                    <div className="flex justify-between text-success font-medium">
-                      <span>Referral Welcome Discount (10%)</span>
-                      <span className="font-mono">-₹{referralDiscount.toLocaleString("en-IN")}</span>
+                  {/* Customer Store Credit Wallet Option (only when authenticated user has > ₹0 balance) */}
+                  {walletBalance > 0 && (
+                    <div className="p-3.5 bg-sand/40 border border-border/80 rounded-xl text-xs font-sans">
+                      <label className="flex items-center justify-between cursor-pointer">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={useWalletCredit}
+                            onChange={(e) => setUseWalletCredit(e.target.checked)}
+                            className="rounded text-maroon focus:ring-maroon"
+                          />
+                          <span className="font-semibold text-charcoal">Use Store Credit Wallet</span>
+                        </div>
+                        <span className="font-mono font-bold text-maroon">
+                          ₹{walletBalance.toLocaleString("en-IN")}
+                        </span>
+                      </label>
                     </div>
                   )}
 
-                  <div className="flex justify-between text-charcoal/70">
-                    <span>Shipping</span>
-                    <span className="font-mono">{shippingCost === 0 ? "FREE" : `₹${shippingCost}`}</span>
+                  {/* Cost Breakdown */}
+                  <div className="space-y-2 pt-3 border-t border-border text-xs font-sans">
+                    <div className="flex justify-between text-charcoal/70">
+                      <span>Subtotal</span>
+                      <span className="font-mono">
+                        {subtotal || `₹${numericSubtotal.toLocaleString("en-IN")}`}
+                      </span>
+                    </div>
+
+                    {referralDiscount > 0 && (
+                      <div className="flex justify-between text-success font-medium">
+                        <span>Referral Discount (10%)</span>
+                        <span className="font-mono">-₹{referralDiscount.toLocaleString("en-IN")}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between text-charcoal/70">
+                      <span>Shipping</span>
+                      <span className="font-mono">
+                        {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between text-charcoal/70">
+                      <span>Estimated GST ({gstRate}%)</span>
+                      <span className="font-mono">₹{taxAmount.toLocaleString("en-IN")}</span>
+                    </div>
+
+                    {appliedWalletCredit > 0 && (
+                      <div className="flex justify-between text-maroon font-medium">
+                        <span>Store Credit Applied</span>
+                        <span className="font-mono">
+                          -₹{appliedWalletCredit.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-between text-sm font-semibold text-charcoal pt-2 border-t border-border/60">
+                      <span>Total Amount</span>
+                      <span className="font-serif text-lg text-maroon">
+                        ₹{grandTotal.toLocaleString("en-IN")}
+                      </span>
+                    </div>
                   </div>
 
-                  <div className="flex justify-between text-charcoal/70">
-                    <span>Estimated GST (5%)</span>
-                    <span className="font-mono">₹{taxAmount.toLocaleString("en-IN")}</span>
-                  </div>
-
-                  {appliedWalletCredit > 0 && (
-                    <div className="flex justify-between text-maroon font-medium">
-                      <span>Store Credit Applied</span>
-                      <span className="font-mono">-₹{appliedWalletCredit.toLocaleString("en-IN")}</span>
+                  {checkoutError && (
+                    <div className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-xs font-sans text-danger">
+                      {checkoutError}
                     </div>
                   )}
 
-                  <div className="flex justify-between text-sm font-semibold text-charcoal pt-2 border-t border-border/60">
-                    <span>Total Amount</span>
-                    <span className="font-serif text-lg text-maroon">₹{grandTotal.toLocaleString("en-IN")}</span>
-                  </div>
+                  <Button
+                    variant="primary"
+                    className="w-full !h-12 !text-xs !tracking-wider"
+                    disabled={isProcessing || (locationResult !== null && !locationResult.serviceable)}
+                    onClick={handlePlaceOrder}
+                  >
+                    {isProcessing
+                      ? "Processing Order..."
+                      : paymentMethod === "cod"
+                      ? `Place COD Order · ₹${grandTotal.toLocaleString("en-IN")}`
+                      : `Pay ₹${grandTotal.toLocaleString("en-IN")} with Razorpay`}
+                  </Button>
+
+                  <p className="text-[11px] text-center text-charcoal/50">
+                    🔒 256-bit Encrypted Payment · Verified via Razorpay HMAC-SHA256
+                  </p>
                 </div>
-
-                <Button
-                  variant="primary"
-                  className="w-full !h-12 !text-xs !tracking-wider"
-                  onClick={() => {
-                    if (appliedWalletCredit > 0) {
-                      deductWalletCredit(appliedWalletCredit, "Used at checkout for Order HNL-2026-8819");
-                    }
-                    clearCart();
-                    setOrderPlaced(true);
-                  }}
-                >
-                  Confirm & Pay ₹{grandTotal.toLocaleString("en-IN")}
-                </Button>
-
-                <p className="text-[11px] text-center text-charcoal/50">
-                  🔒 256-bit Encrypted SSL Payment with RBI-compliant Tokenization.
-                </p>
               </div>
             </div>
-          </div>
+          )}
         </div>
       </main>
 

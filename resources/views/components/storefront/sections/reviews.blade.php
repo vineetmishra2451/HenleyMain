@@ -7,8 +7,6 @@
 $eyebrow = $payload['eyebrow'] ?? 'Customer Impressions';
 $title = $payload['title'] ?? 'Collector Reflections';
 $description = $payload['description'] ?? 'Unfiltered words from tea collectors, herbalists, and mindful living patrons.';
-$ratingAvg = $payload['rating_average'] ?? '4.98';
-$ratingCount = $payload['rating_count'] ?? '1,420+';
 
 $items = $reviews ?? \App\Models\Review::where('status', \App\Enums\ReviewStatus::APPROVED)
     ->with('product')
@@ -16,42 +14,12 @@ $items = $reviews ?? \App\Models\Review::where('status', \App\Enums\ReviewStatus
     ->take(6)
     ->get();
 
-// Fallback high-fidelity reviews if database reviews collection is empty
-if ($items->isEmpty()) {
-    $fallbackReviews = [
-        (object)[
-            'customer_name' => 'Lady Catherine Vance',
-            'title' => 'Unmatched Aroma & Terroir',
-            'body' => 'The purity of the First Flush Green Tea is unlike anything found in retail grocers. The bone-white porcelain vessel preserves the essential oils flawlessly.',
-            'rating' => 5,
-            'published_at' => now()->subDays(3),
-            'is_verified_purchase' => true,
-            'product' => (object)['name' => 'Pure & Natural Tea', 'slug' => 'tea-pure-natural'],
-        ],
-        (object)[
-            'customer_name' => 'Dr. Alistair Finch',
-            'title' => 'Essential Daily Ritual',
-            'body' => 'Exceptional micro-lot quality. You can taste the single-origin mountain terroir with every steep. The saffron threads impart a copper glow that is truly regal.',
-            'rating' => 5,
-            'published_at' => now()->subDays(8),
-            'is_verified_purchase' => true,
-            'product' => (object)['name' => 'Saffron', 'slug' => 'spice-saffron'],
-        ],
-        (object)[
-            'customer_name' => 'Priya Sharma',
-            'title' => 'Transcends Everyday Tea',
-            'body' => 'Deep amber liquor with zero bitterness. The cardamom pods are enormous, resinous, and release an intoxicating scent the instant they are gently crushed.',
-            'rating' => 5,
-            'published_at' => now()->subDays(14),
-            'is_verified_purchase' => true,
-            'product' => (object)['name' => 'Cardamom', 'slug' => 'spice-cardamom'],
-        ],
-    ];
-} else {
-    $fallbackReviews = $items;
-}
+$ratingCount = $items->count();
+$ratingAvg = $ratingCount > 0 ? number_format((float) $items->avg('rating'), 2) : '0.00';
+$fallbackReviews = $items;
 @endphp
 
+@if($items->isNotEmpty())
 <section class="py-16 lg:py-24 bg-sand/20 border-t border-border/70 overflow-hidden">
     <div class="henley-container">
         <!-- Header with Overall Trust Metric -->
@@ -143,3 +111,4 @@ if ($items->isEmpty()) {
         </div>
     </div>
 </section>
+@endif

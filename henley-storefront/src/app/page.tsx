@@ -71,19 +71,19 @@ const CATEGORIES = [
 ];
 
 const FEATURED_PRODUCTS = [
-  { id: "spice-saffron", name: "Saffron", category: "Herbs & Spices", price: "₹2,499", rating: 5, reviews: 310, badge: "bestseller" as const },
-  { id: "tea-herb-spice", name: "Herb & Spice Tea", category: "Tea", price: "₹1,299", compareAt: "₹1,499", rating: 5, reviews: 164, badge: "bestseller" as const },
-  { id: "spice-cardamom", name: "Cardamom", category: "Herbs & Spices", price: "₹1,499", compareAt: "₹1,799", rating: 5, reviews: 198, badge: "organic" as const },
-  { id: "cocoa-pure", name: "Cocoa", category: "Cocoa", price: "₹1,299", compareAt: "₹1,499", rating: 5, reviews: 188, badge: "sale" as const },
-  { id: "tea-pure-natural", name: "Pure & Natural Tea", category: "Tea", price: "₹1,699", rating: 5, reviews: 128, badge: "organic" as const },
-  { id: "spice-cinnamon", name: "Cinnamon", category: "Herbs & Spices", price: "₹999", rating: 5, reviews: 167, badge: "organic" as const },
+  { id: "spice-saffron", name: "Saffron", category: "Herbs & Spices", price: "₹2,499", rating: 0, reviews: 0, badge: "bestseller" as const },
+  { id: "tea-herb-spice", name: "Herb & Spice Tea", category: "Tea", price: "₹1,299", compareAt: "₹1,499", rating: 0, reviews: 0, badge: "bestseller" as const },
+  { id: "spice-cardamom", name: "Cardamom", category: "Herbs & Spices", price: "₹1,499", compareAt: "₹1,799", rating: 0, reviews: 0, badge: "organic" as const },
+  { id: "cocoa-pure", name: "Cocoa", category: "Cocoa", price: "₹1,299", compareAt: "₹1,499", rating: 0, reviews: 0, badge: "sale" as const },
+  { id: "tea-pure-natural", name: "Pure & Natural Tea", category: "Tea", price: "₹1,699", rating: 0, reviews: 0, badge: "organic" as const },
+  { id: "spice-cinnamon", name: "Cinnamon", category: "Herbs & Spices", price: "₹999", rating: 0, reviews: 0, badge: "organic" as const },
 ];
 
 const BESTSELLERS = [
-  { id: "spice-saffron", name: "Saffron", category: "Herbs & Spices", price: "₹2,499", rating: 5, reviews: 310 },
-  { id: "tea-herb-spice", name: "Herb & Spice Tea", category: "Tea", price: "₹1,299", rating: 5, reviews: 164 },
-  { id: "spice-black-pepper", name: "Black Pepper", category: "Herbs & Spices", price: "₹899", rating: 5, reviews: 142 },
-  { id: "grain-besan", name: "Besan", category: "Flours & Grains", price: "₹599", rating: 5, reviews: 112 },
+  { id: "spice-saffron", name: "Saffron", category: "Herbs & Spices", price: "₹2,499", rating: 0, reviews: 0 },
+  { id: "tea-herb-spice", name: "Herb & Spice Tea", category: "Tea", price: "₹1,299", rating: 0, reviews: 0 },
+  { id: "spice-black-pepper", name: "Black Pepper", category: "Herbs & Spices", price: "₹899", rating: 0, reviews: 0 },
+  { id: "grain-besan", name: "Besan", category: "Flours & Grains", price: "₹599", rating: 0, reviews: 0 },
 ];
 
 const WHY_HENLEY_PILLARS = [
@@ -164,36 +164,6 @@ const RITUAL_STEPS = [
     name: "The Evolving Infusions",
     parameter: "Up to 3 Sequential Steeps",
     description: "Never discard pristine orthodox leaves after a single cup. Second and third steepings unlock deeper tertiary notes — roasted chestnut, wild honey, and lingering mineral sweetness.",
-  },
-];
-
-const REVIEWS = [
-  {
-    customerName: "Rohan Mehra",
-    date: "Sep 05, 2026",
-    title: "The purest chamomile I have ever tasted.",
-    body: "Noticeable calming effect within twenty minutes. The bone-white cloche looks stunning on the counter.",
-    rating: 5,
-    productName: "Tellicherry Reserve Whole Black Peppercorns",
-    productUrl: "/product/spice-black-pepper",
-  },
-  {
-    customerName: "Siddharth Bose",
-    date: "Sep 03, 2026",
-    title: "The purest chamomile I have ever tasted.",
-    body: "Noticeable calming effect within twenty minutes. The bone-white cloche looks stunning on the counter.",
-    rating: 5,
-    productName: "Imperial Royal Kashmiri Saffron Kehwa",
-    productUrl: "/product/spice-saffron",
-  },
-  {
-    customerName: "Tara Deshmukh",
-    date: "Sep 01, 2026",
-    title: "Unbelievable aroma.",
-    body: "The scent fills the whole room when unboxing. Packaging design is world class.",
-    rating: 5,
-    productName: "Tapioca Flour",
-    productUrl: "/shop",
   },
 ];
 
@@ -856,87 +826,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ════════════════════════════════════════════════════════
-          SECTION 11: COLLECTOR REFLECTIONS & REVIEWS
-          (Horizontal swipe scroll on mobile; 3-column on desktop)
-         ════════════════════════════════════════════════════════ */}
-      <section className="py-16 lg:py-24 bg-sand/20 border-t border-border/70 overflow-hidden">
-        <div className="henley-container">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-            <div>
-              <p className="text-eyebrow text-gold mb-2">Customer Impressions</p>
-              <h2 className="font-serif text-2xl lg:text-3xl text-charcoal leading-snug">
-                Collector Reflections
-              </h2>
-              <p className="text-xs sm:text-sm text-charcoal/60 mt-1 max-w-lg leading-relaxed">
-                Unfiltered words from tea collectors, herbalists, and mindful living patrons across the globe.
-              </p>
-            </div>
-
-            <div className="inline-flex items-center gap-3.5 px-4 py-2.5 bg-ivory rounded-full border border-border shadow-xs self-start md:self-auto">
-              <div className="flex items-center gap-1 text-gold">
-                {[...Array(5)].map((_, i) => (
-                  <svg key={i} className="w-4 h-4 fill-current" viewBox="0 0 20 20">
-                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                  </svg>
-                ))}
-              </div>
-              <div className="h-4 w-px bg-border" />
-              <span className="text-xs font-sans font-medium text-charcoal">
-                <strong className="font-semibold text-charcoal">4.98</strong> / 5.0 (1,420+ reviews)
-              </span>
-            </div>
-          </div>
-
-          {/* Mobile Swipe Hint */}
-          <div className="flex items-center justify-between md:hidden -mt-6 mb-3">
-            <span className="text-[11px] uppercase tracking-wider text-charcoal/50 font-sans">Swipe to view reflections →</span>
-          </div>
-
-          {/* Horizontal Swipe Scroller on Mobile, Grid on Desktop */}
-          <div className="flex overflow-x-auto scrollbar-none snap-x snap-mandatory gap-4.5 pb-4 -mx-4 px-4 sm:mx-0 sm:px-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-6 md:overflow-visible md:pb-0">
-            {REVIEWS.map((review) => (
-              <div
-                key={review.customerName}
-                className="bg-ivory rounded-2xl border border-border/80 p-6 sm:p-7 shadow-subtle flex flex-col justify-between hover:border-gold/50 transition-colors duration-300 w-[290px] sm:w-[330px] md:w-auto flex-shrink-0 snap-start"
-              >
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-0.5 text-gold">
-                      {[...Array(review.rating)].map((_, i) => (
-                        <svg key={i} className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                        </svg>
-                      ))}
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-sans font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                      Verified Buyer
-                    </span>
-                  </div>
-                  <h4 className="font-serif text-lg text-charcoal leading-snug">&ldquo;{review.title}&rdquo;</h4>
-                  <p className="text-xs sm:text-[13px] text-charcoal/70 leading-relaxed font-sans line-clamp-4">
-                    {review.body}
-                  </p>
-                </div>
-                <div className="mt-6 pt-4 border-t border-border/60 flex items-center justify-between text-xs">
-                  <div className="flex flex-col">
-                    <span className="font-sans font-semibold text-charcoal text-[12px]">{review.customerName}</span>
-                    <span className="text-[10px] text-charcoal/50">{review.date}</span>
-                  </div>
-                  <Link href={review.productUrl} className="inline-flex items-center gap-1 text-[11px] font-sans font-medium text-maroon hover:text-maroon-dark transition-colors">
-                    <span className="truncate max-w-[120px]">{review.productName}</span>
-                    <span>→</span>
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Footer is rendered by LayoutShell */}
     </div>
   );
@@ -946,67 +835,37 @@ export default function HomePage() {
    LOCAL COMPONENTS (not exported — homepage only)
    ================================================================ */
 
-/** Section: Offer/Coupon banner */
+/** Section: Connoisseur Circle Referral Banner */
 function OfferBanner() {
-  const [copied, setCopied] = React.useState(false);
-
-  const handleCopy = () => {
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText("WELCOME10").then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    } else {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
   return (
     <section className="bg-maroon">
       <div className="henley-container py-12 lg:py-16">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-8 text-center lg:text-left">
           <div className="max-w-lg">
-            <p className="text-eyebrow text-gold mb-2">Welcome Offer</p>
+            <p className="text-eyebrow text-gold mb-2">Connoisseur Circle</p>
             <h2 className="font-serif text-2xl lg:text-3xl text-ivory leading-snug mb-2">
-              10% Off Your First Order
+              Give 10% Off, Earn 20% Store Credit
             </h2>
-            <p className="text-ivory/60 text-sm">
-              Use code at checkout to receive 10% off your first purchase. New customers only.
+            <p className="text-ivory/70 text-sm">
+              Share your personal referral link with friends. They receive 10% off orders above ₹500 and you earn 20% credit in your wallet.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-4">
-            <button
-              onClick={handleCopy}
-              className="
-                group flex items-center gap-2.5 px-5 py-3
-                bg-ivory/10 border border-ivory/20 rounded-full
-                hover:bg-ivory/15 transition-colors cursor-pointer
-              "
-            >
-              <span className="font-mono text-sm font-semibold text-gold tracking-widest">
-                WELCOME10
-              </span>
-              <span className="w-px h-4 bg-ivory/20" />
-              {copied ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-success" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 6L9 17l-5-5" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" className="text-ivory/50 group-hover:text-ivory transition-colors" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" />
-                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-                </svg>
-              )}
-            </button>
-
-            <Link href="/shop">
+            <Link href="/referral">
               <Button
                 variant="primary"
                 className="!bg-ivory !text-maroon hover:!bg-sand"
               >
-                Shop Now →
+                Explore Referral Program →
+              </Button>
+            </Link>
+            <Link href="/shop">
+              <Button
+                variant="secondary"
+                className="!border-ivory/30 !text-ivory hover:!bg-ivory/10"
+              >
+                Shop Collection
               </Button>
             </Link>
           </div>

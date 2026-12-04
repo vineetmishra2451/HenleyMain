@@ -138,22 +138,20 @@ class ManageSettings extends Page
                                             ->required(),
                                         TextInput::make('razorpay_key_id')
                                             ->label('Razorpay Key ID')
-                                            ->helperText('Public merchant ID starting with rzp_live_ or rzp_test_')
-                                            ->required(),
+                                            ->placeholder('rzp_live_xxxxxxxxxxxxxx or rzp_test_xxxxxxxxxxxxxx')
+                                            ->helperText('Public merchant ID from Razorpay Dashboard → Account & Settings → API Keys.'),
                                         Grid::make(2)
                                             ->schema([
                                                 TextInput::make('razorpay_key_secret')
                                                     ->label('Razorpay Key Secret')
                                                     ->password()
                                                     ->revealable()
-                                                    ->helperText('Secret merchant credential — masked for security.')
-                                                    ->required(),
+                                                    ->helperText('Secret merchant credential — masked for security.'),
                                                 TextInput::make('razorpay_webhook_secret')
                                                     ->label('Webhook Signing Secret')
                                                     ->password()
                                                     ->revealable()
-                                                    ->helperText('Signature secret used to verify webhook integrity.')
-                                                    ->required(),
+                                                    ->helperText('Configure webhook URL in Razorpay Dashboard as: ' . rtrim((string) config('app.url'), '/') . '/api/webhooks/razorpay (events: payment.captured, payment.failed, refund.processed).'),
                                             ]),
                                         Toggle::make('cod_enabled')
                                             ->label('Enable Cash on Delivery (COD)')

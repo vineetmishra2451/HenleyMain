@@ -93,51 +93,6 @@ if (app()->environment(['local', 'staging', 'testing'])) {
     })->name('design.gallery');
 }
 
-// ─────────────────────────────────────────────────────────────
-// Location & Service Availability API
-// ─────────────────────────────────────────────────────────────
-Route::get('/api/check-pincode', function (\Illuminate\Http\Request $request, \App\Services\PostalLocationService $service) {
-    $pincode = (string) $request->query('pincode', '');
-    $result = $service->checkPincode($pincode);
-
-    return response()->json($result)
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, OPTIONS');
-})->name('api.check-pincode');
-
-// ─────────────────────────────────────────────────────────────
-// Customer Referral Program API
-// ─────────────────────────────────────────────────────────────
-Route::get('/api/referral/validate', function (\Illuminate\Http\Request $request, \App\Services\ReferralProgramService $service) {
-    $code = (string) $request->query('code', '');
-    $amount = (float) $request->query('amount', 0);
-    $result = $service->validateCode($code, $amount, auth()->id());
-
-    return response()->json($result)
-        ->header('Access-Control-Allow-Origin', '*')
-        ->header('Access-Control-Allow-Methods', 'GET, OPTIONS');
-})->name('api.referral.validate');
-
-Route::post('/api/referral/record', function (\Illuminate\Http\Request $request, \App\Services\ReferralProgramService $service) {
-    $code = (string) $request->input('code', '');
-    $amount = (float) $request->input('amount', 0);
-    $orderId = $request->input('order_id') ? (int) $request->input('order_id') : null;
-
-    try {
-        $referral = $service->recordReferralOrder($code, $amount, $orderId, auth()->id());
-
-        return response()->json([
-            'success' => true,
-            'referral' => $referral,
-        ])->header('Access-Control-Allow-Origin', '*');
-    } catch (\Throwable $e) {
-        return response()->json([
-            'success' => false,
-            'message' => $e->getMessage(),
-        ], 422)->header('Access-Control-Allow-Origin', '*');
-    }
-})->name('api.referral.record');
-
 Route::get('/referral', function () {
     return redirect()->route('home');
 })->name('referral');

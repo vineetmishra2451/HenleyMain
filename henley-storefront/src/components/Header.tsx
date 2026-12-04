@@ -134,7 +134,7 @@ export default function Header({ activePath }: HeaderProps = {}) {
                 </span>
               ) : (
                 <span>
-                  Complimentary shipping over ₹1,999 · <a href="/referral" className="underline hover:text-ivory">Refer a Friend (Earn 20%)</a>
+                  Complimentary shipping over ₹1,500 · <a href="/referral" className="underline hover:text-ivory">Refer a Friend (Earn 20%)</a>
                 </span>
               )}
             </p>
@@ -648,12 +648,12 @@ export default function Header({ activePath }: HeaderProps = {}) {
                     <span className="font-medium text-[11px]">Terroir Story</span>
                   </a>
                   <a
-                    href="/journal"
+                    href="/about"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-2 p-2 rounded-lg bg-white border border-border/50 text-xs font-sans text-charcoal hover:border-maroon hover:text-maroon transition-colors"
                   >
-                    <span className="text-sm">📖</span>
-                    <span className="font-medium text-[11px]">Journal</span>
+                    <span className="text-sm">🌿</span>
+                    <span className="font-medium text-[11px]">About Henley</span>
                   </a>
                 </div>
               </div>

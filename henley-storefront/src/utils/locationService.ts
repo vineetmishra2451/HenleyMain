@@ -4,6 +4,8 @@
  * backend cross-checking, and persistent browser storage.
  */
 
+import { API_BASE_URL } from "./apiClient";
+
 export interface LocationServiceResult {
   serviceable: boolean;
   pincode: string;
@@ -56,7 +58,7 @@ export async function checkPincodeAvailability(pincode: string): Promise<Locatio
 
   // Attempt backend API call to cross-check with database & admin blocked pincodes
   try {
-    const res = await fetch(`http://localhost/api/check-pincode?pincode=${cleanPin}`, {
+    const res = await fetch(`${API_BASE_URL}/api/check-pincode?pincode=${cleanPin}`, {
       headers: { Accept: "application/json" },
     });
     if (res.ok) {

@@ -48,14 +48,6 @@ class ReferralProgramService
         // Find referrer user by referral_code
         $referrer = User::whereRaw('UPPER(referral_code) = ?', [$cleanCode])->first();
 
-        // Also check if code is a known sample/demo code for testing (e.g. HENLEY-ANANYA)
-        if (! $referrer && in_array($cleanCode, ['HENLEY-ANANYA', 'HENLEY-ANANYA-88', 'HENLEY-PATRON', 'HENLEY-WELCOME'], true)) {
-            $referrer = User::where('email', 'collector@henleytea.com')->first();
-            if ($referrer && ! $referrer->referral_code) {
-                $referrer->update(['referral_code' => $cleanCode]);
-            }
-        }
-
         if (! $referrer) {
             return [
                 'valid' => false,

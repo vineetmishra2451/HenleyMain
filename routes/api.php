@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Api\CheckoutController;
+use App\Http\Controllers\Api\RazorpayWebhookController;
+use App\Http\Controllers\Api\StorefrontAuthController;
+use App\Http\Controllers\Api\StorefrontContentController;
+use Illuminate\Support\Facades\Route;
+
+// Public Storefront Configuration, Catalog & Utilities
+Route::get('/storefront/config', [CheckoutController::class, 'config'])->name('api.storefront.config');
+Route::get('/products', [StorefrontContentController::class, 'products'])->name('api.products.index');
+Route::get('/check-pincode', [StorefrontContentController::class, 'checkPincode'])->name('api.check-pincode');
+Route::get('/referral/validate', [StorefrontContentController::class, 'validateReferral'])->name('api.referral.validate');
+Route::post('/contact', [StorefrontContentController::class, 'contact'])->name('api.contact.store');
+Route::post('/newsletter', [StorefrontContentController::class, 'newsletter'])->name('api.newsletter.store');
+
+// Customer Authentication & Account APIs
+Route::prefix('auth')->group(function (): void {
+    Route::post('/register', [StorefrontAuthController::class, 'register'])->name('api.auth.register');
+    Route::post('/login', [StorefrontAuthController::class, 'login'])->name('api.auth.login');
+    Route::post('/otp/send', [StorefrontAuthController::class, 'sendOtp'])->name('api.auth.otp.send');
+    Route::post('/otp/verify', [StorefrontAuthController::class, 'verifyOtp'])->name('api.auth.otp.verify');
+    Route::get('/me', [StorefrontAuthController::class, 'me'])->name('api.auth.me');
+    Route::patch('/me', [StorefrontAuthController::class, 'updateProfile'])->name('api.auth.update');
+    Route::post('/logout', [StorefrontAuthController::class, 'logout'])->name('api.auth.logout');
+});
+
+// Account Dashboard, Referral Code & Addresses
+Route::prefix('account')->group(function (): void {
+    Route::get('/dashboard', [StorefrontAuthController::class, 'dashboard'])->name('api.account.dashboard');
+    Route::post('/referral-code', [StorefrontAuthController::class, 'updateReferralCode'])->name('api.account.referral-code');
+    Route::post('/addresses', [StorefrontAuthController::class, 'storeAddress'])->name('api.account.addresses.store');
+});
+
+// Checkout, Order Tracking & Razorpay Payment Gateway
+Route::prefix('checkout')->group(function (): void {
+    Route::post('/create-order', [CheckoutController::class, 'createOrder'])->name('api.checkout.create-order');
+    Route::post('/verify-payment', [CheckoutController::class, 'verifyPayment'])->name('api.checkout.verify-payment');
+    Route::post('/payment-failed', [CheckoutController::class, 'paymentFailed'])->name('api.checkout.payment-failed');
+});
+
+Route::get('/orders/track', [CheckoutController::class, 'trackOrder'])->name('api.orders.track');
+
+// Razorpay Server-to-Server Webhook (HMAC-SHA256 verified)
+Route::post('/webhooks/razorpay', [RazorpayWebhookController::class, 'handle'])->name('api.webhooks.razorpay');

@@ -92,7 +92,7 @@ const FAQ_DATA: FAQCategory[] = [
       {
         id: "ret-2",
         q: "How do I initiate a return?",
-        a: "Simply email concierge@henleybotanicals.com with your order number. Our team will issue a pre-paid return shipping label within one business day.",
+        a: "Simply email concierge@henleytea.com with your order number. Our team will issue a pre-paid return shipping label within one business day.",
       },
       {
         id: "ret-3",

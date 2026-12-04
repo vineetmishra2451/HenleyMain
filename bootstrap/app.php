@@ -9,6 +9,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -19,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Illuminate\View\Middleware\ShareErrorsFromSession::class,
             Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
             Illuminate\Routing\Middleware\SubstituteBindings::class,
+        ]);
+
+        $middleware->api(prepend: [
+            App\Http\Middleware\StorefrontCors::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -1,12 +1,12 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
 import Logo from "./Logo";
 import Button from "./Button";
+import { apiFetch } from "@/utils/apiClient";
 
 /* ================================================================
    FOOTER
-   ================================================================
-   Sand background. Newsletter signup, 4 link columns, social/payment
-   icons, copyright.
    ================================================================ */
 
 const FOOTER_COLUMNS = [
@@ -24,8 +24,8 @@ const FOOTER_COLUMNS = [
   {
     title: "Company",
     links: [
-      { label: "About & Our Story", href: "/story" },
-      { label: "Botanical Journal", href: "/journal" },
+      { label: "About Henley", href: "/about" },
+      { label: "Our Terroir Story", href: "/story" },
       { label: "Refer a Friend (Earn 20%)", href: "/referral" },
       { label: "Contact Concierge", href: "/contact" },
     ],
@@ -48,6 +48,35 @@ const FOOTER_COLUMNS = [
 ];
 
 export default function Footer() {
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [feedback, setFeedback] = useState("");
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = email.trim();
+    if (!clean || !/\S+@\S+\.\S+/.test(clean)) {
+      setStatus("error");
+      setFeedback("Please enter a valid email address.");
+      return;
+    }
+
+    setStatus("submitting");
+    setFeedback("");
+    try {
+      const res = await apiFetch<{ success: boolean; message: string }>("/api/newsletter", {
+        method: "POST",
+        body: JSON.stringify({ email: clean, source: "footer" }),
+      });
+      setStatus("success");
+      setFeedback(res.message || "Thank you for subscribing.");
+      setEmail("");
+    } catch (err) {
+      setStatus("error");
+      setFeedback(err instanceof Error ? err.message : "Unable to subscribe right now.");
+    }
+  };
+
   return (
     <footer className="bg-sand border-t border-border">
       {/* ── Newsletter Block ───────────────────────────────── */}
@@ -58,15 +87,21 @@ export default function Footer() {
             Stay in the Know
           </h2>
           <p className="text-sm text-charcoal/60 mb-6">
-            Be the first to hear about new blends, seasonal collections, and exclusive offers.
+            Be the first to hear about new harvests, seasonal collections, and private allocations.
           </p>
           <form
             className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto"
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={handleSubscribe}
           >
             <input
               type="email"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (status !== "idle") setStatus("idle");
+              }}
               placeholder="Your email address"
+              required
               className="
                 flex-1 h-12 px-5 text-sm font-sans
                 bg-ivory border border-border rounded-full
@@ -75,10 +110,19 @@ export default function Footer() {
                 transition-colors
               "
             />
-            <Button variant="primary" type="submit">
-              Subscribe
+            <Button variant="primary" type="submit" disabled={status === "submitting"}>
+              {status === "submitting" ? "Joining..." : "Subscribe"}
             </Button>
           </form>
+          {feedback && (
+            <p
+              className={`mt-3 text-xs font-sans ${
+                status === "success" ? "text-success font-medium" : "text-danger"
+              }`}
+            >
+              {feedback}
+            </p>
+          )}
         </div>
 
         {/* ── Link Columns ─────────────────────────────────── */}
@@ -104,43 +148,15 @@ export default function Footer() {
 
         {/* ── Bottom Row ───────────────────────────────────── */}
         <div className="pt-8 flex flex-col lg:flex-row items-center justify-between gap-6">
-          {/* Social icons (placeholders) */}
-          <div className="flex items-center gap-4">
-            {["Instagram", "Facebook", "Pinterest", "Twitter"].map((name) => (
-              <a
-                key={name}
-                href="#"
-                className="w-9 h-9 rounded-full bg-ivory border border-border flex items-center justify-center text-charcoal/50 hover:text-maroon hover:border-maroon/30 transition-colors"
-                aria-label={name}
-              >
-                <span className="text-xs font-sans font-semibold">
-                  {name[0]}
-                </span>
-              </a>
-            ))}
+          <div className="flex items-center gap-3 text-xs font-sans text-charcoal/60">
+            <span>Razorpay Secured · UPI · Cards · NetBanking · COD</span>
           </div>
 
-          {/* Payment icons (placeholders) */}
-          <div className="flex items-center gap-2">
-            {["Visa", "MC", "Amex", "PayPal", "Apple"].map((name) => (
-              <div
-                key={name}
-                className="h-7 px-2.5 bg-ivory border border-border rounded-xs flex items-center justify-center"
-              >
-                <span className="text-[10px] font-sans font-medium text-charcoal/40 tracking-wide uppercase">
-                  {name}
-                </span>
-              </div>
-            ))}
-          </div>
+          <Logo size="sm" />
 
-          {/* Copyright */}
-          <div className="flex items-center gap-3">
-            <Logo size="sm" className="opacity-30" />
-            <p className="text-xs text-charcoal/40">
-              © 2024 Henley Herb & Spice. All rights reserved.
-            </p>
-          </div>
+          <p className="text-xs font-sans text-charcoal/50">
+            © {new Date().getFullYear()} Henley Botanical Reserve. All rights reserved.
+          </p>
         </div>
       </div>
     </footer>

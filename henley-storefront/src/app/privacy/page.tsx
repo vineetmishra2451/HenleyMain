@@ -84,7 +84,7 @@ const PRIVACY_SECTIONS = [
     number: "10.0",
     title: "Contacting the Data Protection Officer",
     paragraphs: [
-      "For privacy inquiries or deletion requests, contact our Data Protection Officer at privacy@henleybotanicals.com or write to our London flagship.",
+      "For privacy inquiries or deletion requests, contact our Data Protection Officer at concierge@henleytea.com.",
     ],
   },
 ];

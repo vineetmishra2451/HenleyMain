@@ -56,6 +56,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
         'is_active',
         'referral_code',
         'wallet_balance',
+        'api_token',
         'last_login_at',
         'two_factor_secret',
         'two_factor_recovery_codes',
@@ -68,6 +69,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
     protected $hidden = [
         'password',
         'remember_token',
+        'api_token',
         'two_factor_secret',
         'two_factor_recovery_codes',
     ];
@@ -187,16 +189,52 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
 
     public function creditWallet(float $amount, string $description, ?string $referenceId = null): WalletTransaction
     {
-        $newBalance = (float) $this->wallet_balance + $amount;
+        $newBalance = round((float) $this->wallet_balance + $amount, 2);
         $this->update(['wallet_balance' => $newBalance]);
 
         return $this->walletTransactions()->create([
             'type' => 'credit',
-            'amount' => $amount,
+            'amount' => round($amount, 2),
             'balance_after' => $newBalance,
             'description' => $description,
             'reference_id' => $referenceId,
         ]);
+    }
+
+    public function debitWallet(float $amount, string $description, ?string $referenceId = null): WalletTransaction
+    {
+        $deduct = min(round($amount, 2), round((float) $this->wallet_balance, 2));
+        $newBalance = max(0.0, round((float) $this->wallet_balance - $deduct, 2));
+        $this->update(['wallet_balance' => $newBalance]);
+
+        return $this->walletTransactions()->create([
+            'type' => 'debit',
+            'amount' => $deduct,
+            'balance_after' => $newBalance,
+            'description' => $description,
+            'reference_id' => $referenceId,
+        ]);
+    }
+
+    public function issueApiToken(): string
+    {
+        $plainTextToken = bin2hex(random_bytes(32));
+        $this->forceFill([
+            'api_token' => hash('sha256', $plainTextToken),
+        ])->save();
+
+        return $plainTextToken;
+    }
+
+    public static function findByApiToken(?string $plainTextToken): ?self
+    {
+        if (! $plainTextToken || strlen($plainTextToken) < 20) {
+            return null;
+        }
+
+        return static::where('api_token', hash('sha256', $plainTextToken))
+            ->where('is_active', true)
+            ->first();
     }
 
     /**

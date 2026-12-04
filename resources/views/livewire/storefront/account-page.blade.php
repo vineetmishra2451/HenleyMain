@@ -128,54 +128,46 @@
 
             <!-- TAB 1: ORDERS -->
             @if ($activeTab === 'orders')
+                @php
+                    $userOrders = auth()->user()?->orders()->withoutGlobalScopes()->with(['items', 'shipments'])->latest('placed_at')->get() ?? collect();
+                @endphp
                 <div class="space-y-4">
-                    <div class="bg-sand/20 border border-border rounded-xl p-5 sm:p-6 space-y-4 shadow-2xs">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/70">
-                            <div>
-                                <span class="font-mono text-xs font-bold text-maroon">
-                                    Consignment #HNL-2026-8819
+                    @forelse ($userOrders as $order)
+                        <div class="bg-sand/20 border border-border rounded-xl p-5 sm:p-6 space-y-4 shadow-2xs">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/70">
+                                <div>
+                                    <span class="font-mono text-xs font-bold text-maroon">
+                                        Consignment #{{ $order->order_number }}
+                                    </span>
+                                    <p class="text-[11px] text-charcoal/50 mt-0.5">
+                                        Placed on {{ $order->placed_at?->format('F j, Y') }}
+                                    </p>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand text-charcoal text-xs font-sans font-medium">
+                                    {{ $order->status->label() }}
                                 </span>
-                                <p class="text-[11px] text-charcoal/50 mt-0.5">Placed on September 12, 2026</p>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-800 text-xs font-sans font-medium border border-green-200">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-green-600 animate-pulse"></span>
-                                    <span>In Transit · Dispatched from Siliguri Vault</span>
-                                </span>
+
+                            <div class="text-xs font-sans space-y-1">
+                                @foreach ($order->items as $item)
+                                    <p class="text-charcoal/80">• {{ $item->product_name }} ({{ $item->variant_label }}) × {{ $item->quantity }}</p>
+                                @endforeach
+                            </div>
+
+                            <div class="pt-3 border-t border-border/70 flex items-center justify-between text-xs">
+                                <span class="font-mono font-bold text-charcoal">₹{{ number_format((float) $order->grand_total, 2) }}</span>
+                                <span class="text-charcoal/60">Payment: {{ $order->payment_status->label() }}</span>
                             </div>
                         </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-sans">
-                            <div class="space-y-2">
-                                <p class="font-semibold text-charcoal">Allocated Micro-Lots:</p>
-                                <ul class="space-y-1 text-charcoal/70">
-                                    <li>• First Flush Darjeeling 2026 (Standard Pack) × 1</li>
-                                    <li>• Kashmir Mogra Saffron Reserve (1g Glass Vial) × 1</li>
-                                </ul>
-                            </div>
-
-                            <div class="space-y-1 sm:text-right">
-                                <p class="text-charcoal/60">Estimated Delivery Date:</p>
-                                <p class="font-serif text-sm font-semibold text-charcoal">
-                                    Wednesday, Sep 16, 2026
-                                </p>
-                                <p class="text-[11px] text-charcoal/50">Courier: BlueDart Apex Air Express (AWB #88194412)</p>
-                            </div>
-                        </div>
-
-                        <div class="pt-3 border-t border-border/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                            <div class="text-xs">
-                                <span class="text-charcoal/60">Total Consignment Value: </span>
-                                <span class="font-mono font-bold text-charcoal">₹3,450.00</span>
-                                <span class="text-green-700 ml-2 font-medium">(Free Express Air Shipping)</span>
-                            </div>
-                            <a href="/track-order">
-                                <button type="button" class="px-4 py-2 bg-maroon text-ivory text-xs font-sans font-semibold rounded-lg hover:bg-maroon/90 transition cursor-pointer">
-                                    Track Consignment →
-                                </button>
+                    @empty
+                        <div class="bg-sand/20 border border-border rounded-xl p-8 text-center space-y-3">
+                            <p class="font-serif text-lg text-charcoal">No orders placed yet</p>
+                            <p class="text-xs text-charcoal/60">Your confirmed orders and tracking details will appear here once you complete a purchase.</p>
+                            <a href="/collections" class="inline-block px-4 py-2 bg-maroon text-ivory text-xs font-sans font-semibold rounded-lg">
+                                Browse Collections →
                             </a>
                         </div>
-                    </div>
+                    @endforelse
                 </div>
             @endif
 

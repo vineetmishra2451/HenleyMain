@@ -6,6 +6,7 @@ import ArchFrame from "./ArchFrame";
 import Button from "./Button";
 import { useCart } from "./CartProvider";
 import { findProductBySlug } from "@/data/catalog";
+import { validateReferralCode } from "@/utils/referralService";
 
 /* ================================================================
    CART PAGE TEMPLATE (<CartPage />)
@@ -42,14 +43,14 @@ export default function CartPage() {
     ? Math.round((numericSubtotal * appliedCoupon.discountPercent) / 100)
     : 0;
 
-  // Free shipping over ₹1,999
-  const freeShippingThreshold = 1999;
+  // Free shipping over ₹1,500 (aligned with platform settings)
+  const freeShippingThreshold = 1500;
   const isFreeShipping = numericSubtotal >= freeShippingThreshold;
   const shippingCost = isFreeShipping
     ? 0
     : deliveryMethod === "express"
-    ? 299
-    : 149;
+    ? 250
+    : 90;
   const remainingForFreeShipping = Math.max(0, freeShippingThreshold - numericSubtotal);
   const shippingProgress = Math.min(100, (numericSubtotal / freeShippingThreshold) * 100);
 
@@ -60,21 +61,25 @@ export default function CartPage() {
   // Final Total
   const finalTotal = discountedSubtotal + shippingCost + estimatedTax;
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     setCouponError("");
     const clean = couponCode.trim().toUpperCase();
 
-    if (clean === "WELCOME10") {
-      setAppliedCoupon({ code: "WELCOME10", discountPercent: 10 });
+    if (clean.length === 0) {
+      setCouponError("Please enter a referral or promotional code.");
+      return;
+    }
+
+    const result = await validateReferralCode(clean, numericSubtotal);
+    if (result.valid) {
+      setAppliedCoupon({ code: result.code, discountPercent: result.discountPercent });
+      if (typeof window !== "undefined") {
+        localStorage.setItem("henley_active_referral_code", result.code);
+      }
       setCouponCode("");
-    } else if (clean === "HENLEY20") {
-      setAppliedCoupon({ code: "HENLEY20", discountPercent: 20 });
-      setCouponCode("");
-    } else if (clean.length === 0) {
-      setCouponError("Please enter a coupon code.");
     } else {
-      setCouponError("Invalid code. Try 'WELCOME10' for 10% off.");
+      setCouponError(result.message || "Invalid or inapplicable code.");
     }
   };
 
@@ -333,7 +338,7 @@ export default function CartPage() {
                           setCouponCode(e.target.value);
                           setCouponError("");
                         }}
-                        placeholder="e.g. WELCOME10"
+                        placeholder="Enter referral code"
                         className="
                           flex-1 px-3 py-2 text-xs font-sans uppercase tracking-wider
                           bg-white border border-border rounded-lg text-charcoal

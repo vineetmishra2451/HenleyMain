@@ -5,10 +5,12 @@
 
 @php
 $active = $activeCoupon ?? \App\Models\Coupon::active()->first();
-$code = $payload['code'] ?? ($active?->code ?? 'WELCOME10');
-$title = $payload['title'] ?? ($active?->description ?? '10% Off Your First Order');
-$eyebrow = $payload['eyebrow'] ?? 'Welcome Offer';
-$description = $payload['description'] ?? 'Use code WELCOME10 at checkout. Handcrafted teas & fresh-ground spices delivered to your door.';
+$code = $payload['code'] ?? ($active?->code ?? null);
+$title = $payload['title'] ?? ($active?->description ?? 'Give 10% Off, Earn 20% Store Credit');
+$eyebrow = $payload['eyebrow'] ?? ($code ? 'Active Offer' : 'Connoisseur Circle');
+$description = $payload['description'] ?? ($code
+    ? "Use code {$code} at checkout on your next botanical reserve order."
+    : 'Share your personal referral link with friends — they save 10% on orders above ₹500 and you earn 20% store credit.');
 $ctaLabel = $payload['cta_label'] ?? 'Shop Now →';
 $ctaUrl = $payload['cta_url'] ?? '/shop';
 @endphp
@@ -41,6 +43,7 @@ $ctaUrl = $payload['cta_url'] ?? '/shop';
                 }"
                 class="flex flex-col sm:flex-row items-center gap-4"
             >
+                @if($code)
                 <!-- Clipboard code chip -->
                 <button
                     type="button"
@@ -63,6 +66,7 @@ $ctaUrl = $payload['cta_url'] ?? '/shop';
                         </svg>
                     </template>
                 </button>
+                @endif
 
                 <a
                     href="{{ $ctaUrl }}"
