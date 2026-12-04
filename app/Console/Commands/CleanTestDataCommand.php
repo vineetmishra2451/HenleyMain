@@ -14,11 +14,11 @@ class CleanTestDataCommand extends Command
 {
     protected $signature = 'henley:clean-test-data {--force : Skip confirmation prompt}';
 
-    protected $description = 'Remove seeded test, demo, and AI-generated transactional records while preserving roles, staff/vendor accounts, settings, categories, and catalog products.';
+    protected $description = 'Remove all seeded fake/demo data, fake vendors, fake users, AI reviews, and demo content while preserving roles, a single clean Super Admin, settings, categories, and catalog products.';
 
     public function handle(): int
     {
-        if (! $this->option('force') && ! $this->confirm('This will permanently delete all fake/test orders, payments, customers, reviews, coupons, and demo accounts. Continue?')) {
+        if (! $this->option('force') && ! $this->confirm('This will permanently delete all fake/test orders, payments, customers, vendors, reviews, coupons, journal posts, banners, and demo accounts. Continue?')) {
             $this->info('Cancelled.');
 
             return self::SUCCESS;
@@ -43,9 +43,14 @@ class CleanTestDataCommand extends Command
             DB::table('customer_referrals')->delete();
             DB::table('otp_codes')->delete();
 
-            // 3. AI-generated reviews & reset product rating counters
+            // 3. AI-generated reviews, fake journal articles, demo banners & promotional content
             DB::table('reviews')->delete();
+            DB::table('journal_posts')->delete();
+            DB::table('banners')->delete();
+            DB::table('promotional_contents')->delete();
+
             DB::table('products')->update([
+                'vendor_id' => null,
                 'rating_average' => 0.00,
                 'rating_count' => 0,
             ]);
@@ -56,37 +61,57 @@ class CleanTestDataCommand extends Command
                 'quantity_reserved' => 0,
             ]);
 
-            // 5. Remove seeded demo/AI customers, their addresses, and sample duplicate vendor test accounts
-            $customerUserIds = DB::table('users')
-                ->where('role', UserRole::CUSTOMER->value)
-                ->orWhereIn('email', ['vendor@henley.com', 'vendor2@henley.com'])
+            // 5. Remove all fake/seeded vendors
+            DB::table('users')->update(['vendor_id' => null]);
+            DB::table('vendors')->delete();
+
+            // 6. Remove all fake customers, vendor logins, curator, and duplicate test admins
+            //    Keep ONLY the primary Super Admin account (admin@henleytea.com)
+            $removeUserIds = DB::table('users')
+                ->where('email', '!=', 'admin@henleytea.com')
+                ->where(function ($q): void {
+                    $q->where('role', UserRole::CUSTOMER->value)
+                        ->orWhere('role', UserRole::VENDOR->value)
+                        ->orWhereIn('email', [
+                            'admin@henley.com',
+                            'curator@henleytea.com',
+                            'estates@henleytea.com',
+                            'kerala.spices@henleytea.com',
+                            'nilgiri@henleytea.com',
+                            'vendor@henley.com',
+                            'vendor2@henley.com',
+                        ]);
+                })
                 ->pluck('id')
                 ->all();
 
             DB::table('addresses')->delete();
             DB::table('customers')->delete();
 
-            if (! empty($customerUserIds)) {
+            if (! empty($removeUserIds)) {
                 DB::table('model_has_roles')
-                    ->whereIn('model_id', $customerUserIds)
+                    ->whereIn('model_id', $removeUserIds)
                     ->delete();
                 DB::table('model_has_permissions')
-                    ->whereIn('model_id', $customerUserIds)
+                    ->whereIn('model_id', $removeUserIds)
                     ->delete();
                 DB::table('users')
-                    ->whereIn('id', $customerUserIds)
+                    ->whereIn('id', $removeUserIds)
                     ->delete();
             }
 
-            // Reset any remaining staff wallet balances to 0
-            DB::table('users')->update([
-                'wallet_balance' => 0.00,
-            ]);
+            // Rename fictional "Alistair Henley" super admin to clean "Henley Admin"
+            DB::table('users')
+                ->where('email', 'admin@henleytea.com')
+                ->update([
+                    'name' => 'Henley Admin',
+                    'wallet_balance' => 0.00,
+                ]);
 
-            // 6. Clean seeded activity logs
+            // 7. Clean seeded activity logs
             DB::table('activity_log')->delete();
 
-            // 7. Ensure clean payment settings exist (no fake placeholder Razorpay keys)
+            // 8. Ensure clean payment settings exist (no fake placeholder Razorpay keys)
             $cleanSettings = [
                 ['key' => 'store_name', 'value' => 'Henley Botanical Reserve', 'type' => 'string', 'group' => 'general'],
                 ['key' => 'gateway', 'value' => 'razorpay', 'type' => 'string', 'group' => 'payment'],
@@ -109,6 +134,12 @@ class CleanTestDataCommand extends Command
                         ->orWhere('value', 'like', '%fake%');
                 })
                 ->update(['value' => '']);
+
+            // Mark one-time production cleanup complete so real client data is never touched on future restarts
+            Setting::updateOrCreate(
+                ['key' => 'initial_demo_cleanup_v2'],
+                ['value' => '1', 'type' => 'boolean', 'group' => 'system']
+            );
         });
 
         try {
@@ -117,11 +148,11 @@ class CleanTestDataCommand extends Command
             // Ignore cache flush error in environments without cache store
         }
 
-        $this->info('✓ Test, demo, and AI-generated transactional data cleaned successfully.');
+        $this->info('✓ All fake/demo data and fake vendors removed successfully.');
         $this->table(
             ['Table', 'Remaining Rows'],
             [
-                ['users (admin/vendor staff)', DB::table('users')->count()],
+                ['users (Super Admin only)', DB::table('users')->count()],
                 ['customers', DB::table('customers')->count()],
                 ['vendors', DB::table('vendors')->count()],
                 ['categories', DB::table('categories')->count()],
@@ -130,6 +161,8 @@ class CleanTestDataCommand extends Command
                 ['payments', DB::table('payments')->count()],
                 ['reviews', DB::table('reviews')->count()],
                 ['coupons', DB::table('coupons')->count()],
+                ['journal_posts', DB::table('journal_posts')->count()],
+                ['banners', DB::table('banners')->count()],
             ]
         );
 

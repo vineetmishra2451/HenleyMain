@@ -29,8 +29,8 @@ php artisan storage:link --force || true
 # Run database migrations safely
 php artisan migrate --force
 
-# First-boot initialization: seed core roles, admin/vendor accounts, categories & catalog
-# ONLY when the users table is completely empty, then strip demo orders/customers/reviews
+# First-boot initialization: seed core roles, admin account, categories & catalog
+# ONLY when the users table is completely empty
 USER_COUNT=$(php -r '
 require "vendor/autoload.php";
 $app = require "bootstrap/app.php";
@@ -43,6 +43,19 @@ if [ "${USER_COUNT}" = "0" ]; then
   php artisan db:seed --force
   php artisan henley:clean-test-data --force
   echo "[Henley] Clean production seed complete."
+else
+  # Run one-time v2 cleanup if not yet applied (wipes seeded fake vendors, demo users, journal posts & banners once)
+  CLEANED_V2=$(php -r '
+require "vendor/autoload.php";
+$app = require "bootstrap/app.php";
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+echo (string) (App\Models\Setting::where("key", "initial_demo_cleanup_v2")->value("value") ?? "0");
+' 2>/dev/null || echo "1")
+
+  if [ "${CLEANED_V2}" != "1" ]; then
+    echo "[Henley] Applying one-time production cleanup (removing fake vendors & demo data)..."
+    php artisan henley:clean-test-data --force
+  fi
 fi
 
 # Cache config, routes, views & Filament components

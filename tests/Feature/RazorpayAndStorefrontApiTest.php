@@ -208,3 +208,27 @@ test('contact and newsletter endpoints persist real client submissions', functio
     $this->assertDatabaseHas('contact_inquiries', ['email' => 'aarav@example.com']);
     $this->assertDatabaseHas('newsletter_subscribers', ['email' => 'aarav@example.com']);
 });
+
+test('clean-test-data command wipes all fake vendors and demo records while keeping admin panel healthy', function (): void {
+    $this->artisan('henley:clean-test-data', ['--force' => true])->assertSuccessful();
+
+    expect(User::count())->toBe(1);
+    expect(User::first()->email)->toBe('admin@henleytea.com');
+    expect(User::first()->name)->toBe('Henley Admin');
+    expect(\App\Models\Vendor::count())->toBe(0);
+    expect(Order::count())->toBe(0);
+    expect(\App\Models\Review::count())->toBe(0);
+    expect(\App\Models\JournalPost::count())->toBe(0);
+    expect(\App\Models\Banner::count())->toBe(0);
+
+    $admin = User::where('email', 'admin@henleytea.com')->firstOrFail();
+    $this->actingAs($admin)
+        ->get('http://admin.henley.com/')
+        ->assertSuccessful();
+    $this->actingAs($admin)
+        ->get('http://admin.henley.com/vendors')
+        ->assertSuccessful();
+    $this->actingAs($admin)
+        ->get('http://admin.henley.com/products')
+        ->assertSuccessful();
+});
