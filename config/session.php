@@ -46,7 +46,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'connection' => env('SESSION_CONNECTION', 'session'),
+    'connection' => env('SESSION_CONNECTION', env('SESSION_DRIVER', 'redis') === 'redis' ? 'session' : null),
 
     'table' => env('SESSION_TABLE', 'sessions'),
 
