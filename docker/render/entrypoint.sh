@@ -19,6 +19,10 @@ if [ -n "${APP_KEY:-}" ] && [[ "${APP_KEY}" != base64:* ]] && [ "${#APP_KEY}" -n
   export APP_KEY="$(php -r 'echo "base64:" . base64_encode(hash("sha256", getenv("APP_KEY"), true));')"
 fi
 
+# Clear any stale cached provider/package manifests and rebuild for production --no-dev
+rm -f bootstrap/cache/*.php
+php artisan package:discover --ansi
+
 # Link public storage
 php artisan storage:link --force || true
 

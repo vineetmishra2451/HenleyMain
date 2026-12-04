@@ -74,7 +74,7 @@ RUN mkdir -p storage/framework/cache/data \
     storage/framework/views \
     storage/logs \
     bootstrap/cache \
-    && rm -f public/hot \
+    && rm -f public/hot bootstrap/cache/*.php \
     && php artisan package:discover --ansi \
     && php artisan filament:assets \
     && chown -R www-data:www-data storage bootstrap/cache public
