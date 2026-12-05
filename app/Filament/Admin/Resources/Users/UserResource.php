@@ -85,7 +85,7 @@ class UserResource extends Resource
                             ]),
                         Select::make('vendor_id')
                             ->label('Linked Tea Estate / Vendor Partner')
-                            ->relationship('vendor', 'name')
+                            ->relationship('vendor', 'business_name')
                             ->searchable()
                             ->preload()
                             ->visible(fn (callable $get): bool => in_array($get('role'), ['vendor', UserRole::VENDOR->value], true)),

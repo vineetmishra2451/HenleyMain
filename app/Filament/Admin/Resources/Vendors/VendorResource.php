@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Resources\Vendors;
 
+use App\Enums\UserRole;
 use App\Enums\VendorStatus;
 use App\Filament\Admin\Resources\Vendors\Pages\CreateVendor;
 use App\Filament\Admin\Resources\Vendors\Pages\EditVendor;
@@ -12,8 +13,10 @@ use App\Filament\Admin\Resources\Vendors\RelationManagers\InventoriesRelationMan
 use App\Filament\Admin\Resources\Vendors\RelationManagers\OrdersRelationManager;
 use App\Filament\Admin\Resources\Vendors\RelationManagers\ProductsRelationManager;
 use App\Filament\Admin\Resources\Vendors\RelationManagers\VendorPerformanceRelationManager;
+use App\Models\User;
 use App\Models\Vendor;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -21,6 +24,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
@@ -32,6 +36,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Role;
 use UnitEnum;
 
 class VendorResource extends Resource
@@ -127,6 +132,25 @@ class VendorResource extends Resource
                             ->rows(3)
                             ->columnSpanFull(),
                     ])->columns(2),
+
+                Section::make('Vendor Portal Login Credentials')
+                    ->description('Automatically create a Vendor Portal login using the Contact Email above. Credentials will be displayed immediately after saving so you can share them with the vendor.')
+                    ->visibleOn('create')
+                    ->schema([
+                        Toggle::make('create_login_account')
+                            ->label('Auto-create Vendor Portal Login Account')
+                            ->default(true)
+                            ->dehydrated(false)
+                            ->live(),
+                        TextInput::make('login_password')
+                            ->label('Initial Password (Optional)')
+                            ->password()
+                            ->revealable()
+                            ->placeholder('Leave blank to auto-generate a secure password')
+                            ->helperText('Leave blank to auto-generate a strong password, or enter one manually.')
+                            ->dehydrated(false)
+                            ->visible(fn (callable $get): bool => (bool) $get('create_login_account')),
+                    ])->columns(2),
             ]);
     }
 
@@ -187,6 +211,7 @@ class VendorResource extends Resource
                     ]),
             ])
             ->recordActions([
+                self::makeProvisionLoginAction(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
@@ -213,6 +238,138 @@ class VendorResource extends Resource
             'index' => ListVendors::route('/'),
             'create' => CreateVendor::route('/create'),
             'edit' => EditVendor::route('/{record}/edit'),
+        ];
+    }
+
+    public static function makeProvisionLoginAction(?callable $resolveVendor = null): Action
+    {
+        $getVendor = static fn (?Vendor $record = null): Vendor => $resolveVendor ? $resolveVendor() : $record;
+
+        return Action::make('provisionLogin')
+            ->label('Portal Login')
+            ->icon('heroicon-o-key')
+            ->color('warning')
+            ->modalHeading(fn (?Vendor $record = null): string => 'Vendor Portal Login — ' . $getVendor($record)->business_name)
+            ->modalDescription('Create a new vendor login account (or reset the existing vendor password) and display the credentials to share with the vendor.')
+            ->form([
+                TextInput::make('email')
+                    ->label('Login Email')
+                    ->email()
+                    ->required()
+                    ->default(function (?Vendor $record = null) use ($getVendor): string {
+                        $vendor = $getVendor($record);
+
+                        return User::where('vendor_id', $vendor->id)
+                            ->where('role', UserRole::VENDOR)
+                            ->value('email') ?? $vendor->email;
+                    }),
+                TextInput::make('password')
+                    ->label('Password (Leave blank to auto-generate)')
+                    ->password()
+                    ->revealable()
+                    ->placeholder('Auto-generate secure password'),
+            ])
+            ->action(function (array $data, ?Vendor $record = null) use ($getVendor): void {
+                $vendor = $getVendor($record);
+
+                try {
+                    $creds = self::provisionVendorLogin(
+                        $vendor,
+                        (string) $data['email'],
+                        filled($data['password'] ?? null) ? (string) $data['password'] : null
+                    );
+                } catch (\InvalidArgumentException $e) {
+                    Notification::make()
+                        ->title('Could Not Provision Vendor Login')
+                        ->body($e->getMessage())
+                        ->danger()
+                        ->persistent()
+                        ->send();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->title('Vendor Portal Credentials Ready')
+                    ->body("Portal: {$creds['portal_url']} | Email: {$creds['email']} | Password: {$creds['password']}")
+                    ->success()
+                    ->persistent()
+                    ->send();
+            });
+    }
+
+    /**
+     * Create or update a Vendor Portal login User for the given Vendor and return shareable credentials.
+     *
+     * @return array{portal_url: string, email: string, password: string}
+     */
+    public static function provisionVendorLogin(Vendor $vendor, ?string $email = null, ?string $plainPassword = null): array
+    {
+        $loginEmail = strtolower(trim($email ?: $vendor->email));
+        $password = filled($plainPassword)
+            ? (string) $plainPassword
+            : 'HNL-' . Str::upper(Str::random(4)) . '-' . random_int(1000, 9999);
+
+        $existingByVendor = User::where('vendor_id', $vendor->id)
+            ->where('role', UserRole::VENDOR)
+            ->first();
+
+        $existingByEmail = User::where('email', $loginEmail)->first();
+
+        if ($existingByEmail && in_array($existingByEmail->role, [UserRole::SUPER_ADMIN, UserRole::ADMIN], true)) {
+            throw new \InvalidArgumentException("Email {$loginEmail} belongs to an Admin account. Please choose a different email for this vendor.");
+        }
+
+        if ($existingByEmail && $existingByVendor && $existingByEmail->id !== $existingByVendor->id) {
+            throw new \InvalidArgumentException("Email {$loginEmail} is already in use by another account. Please choose a unique vendor login email.");
+        }
+
+        if ($existingByEmail && $existingByEmail->vendor_id && $existingByEmail->vendor_id !== $vendor->id) {
+            throw new \InvalidArgumentException("Email {$loginEmail} is already assigned to another vendor.");
+        }
+
+        $user = $existingByVendor ?? $existingByEmail;
+
+        if ($user) {
+            $user->fill([
+                'name' => $vendor->business_name,
+                'email' => $loginEmail,
+                'phone' => $vendor->phone ?? $user->phone,
+                'role' => UserRole::VENDOR,
+                'vendor_id' => $vendor->id,
+                'password' => $password,
+                'is_active' => true,
+            ]);
+            if ($user->email_verified_at === null) {
+                $user->email_verified_at = now();
+            }
+            $user->save();
+        } else {
+            $user = new User([
+                'name' => $vendor->business_name,
+                'email' => $loginEmail,
+                'phone' => $vendor->phone,
+                'role' => UserRole::VENDOR,
+                'vendor_id' => $vendor->id,
+                'password' => $password,
+                'is_active' => true,
+            ]);
+            $user->email_verified_at = now();
+            $user->save();
+        }
+
+        if (Role::where('name', 'vendor')->exists()) {
+            $user->syncRoles(['vendor']);
+        }
+
+        $portalUrl = config('domains.panel_mode', 'domain') === 'path'
+            ? url('/vendor/login')
+            : 'http://' . config('domains.vendor', 'vendor.henley.com') . '/login';
+
+        return [
+            'portal_url' => $portalUrl,
+            'email' => $loginEmail,
+            'password' => $password,
         ];
     }
 

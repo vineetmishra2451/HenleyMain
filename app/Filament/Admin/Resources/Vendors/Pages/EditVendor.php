@@ -35,6 +35,7 @@ class EditVendor extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            VendorResource::makeProvisionLoginAction(fn () => $this->record),
             DeleteAction::make(),
             ForceDeleteAction::make(),
             RestoreAction::make(),
