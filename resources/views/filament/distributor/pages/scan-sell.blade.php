@@ -2,6 +2,7 @@
     <div
         x-data="{
             cameraActive: false,
+            cameraStarting: false,
             cameraError: null,
             scanner: null,
             async startCamera() {
@@ -10,22 +11,44 @@
                     this.cameraError = 'QR scanner module is loading — try again in a moment or type the code below.';
                     return;
                 }
+                // Make the viewport container visible BEFORE Html5Qrcode measures its width!
+                this.cameraActive = true;
+                this.cameraStarting = true;
+                await this.$nextTick();
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
                 try {
                     this.scanner = window.HenleyUnitQr.createScanner('henley-qr-reader', (decodedText) => {
                         $wire.addScannedCode(decodedText);
                     });
                     await this.scanner.start();
-                    this.cameraActive = true;
+                    this.cameraStarting = false;
                 } catch (err) {
+                    this.cameraStarting = false;
                     this.cameraActive = false;
-                    this.cameraError = 'Could not access rear camera (' + (err?.message || 'permission denied') + '). You can still type or USB-scan codes below.';
+                    this.cameraError = 'Could not start camera (' + (err?.message || 'permission denied') + '). You can still use Scan Photo or type/USB-scan codes below.';
                 }
             },
             async stopCamera() {
                 if (this.scanner) {
                     await this.scanner.stop();
                 }
+                this.cameraStarting = false;
                 this.cameraActive = false;
+            },
+            async scanPhoto(event) {
+                this.cameraError = null;
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file || !window.HenleyUnitQr) return;
+                try {
+                    const helper = this.scanner || window.HenleyUnitQr.createScanner('henley-qr-reader', (decodedText) => {
+                        $wire.addScannedCode(decodedText);
+                    });
+                    await helper.scanImageFile(file);
+                } catch (err) {
+                    this.cameraError = 'No QR code detected in that image. Try closer lighting or type the HNL-XXXX-YYYY code below.';
+                }
             }
         }"
         x-on:beforeunload.window="stopCamera()"
@@ -39,7 +62,7 @@
 
                 <div class="space-y-4">
                     <!-- Camera Controls -->
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             x-show="!cameraActive"
@@ -57,17 +80,25 @@
                             class="inline-flex items-center gap-x-2 px-4 py-2 text-sm font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 transition"
                         >
                             <x-heroicon-m-stop-circle style="width: 16px; height: 16px; flex-shrink: 0;" />
-                            <span>Stop Camera</span>
+                            <span x-text="cameraStarting ? 'Starting Camera...' : 'Stop Camera'"></span>
                         </button>
+
+                        <label class="inline-flex items-center gap-x-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition">
+                            <x-heroicon-m-photo style="width: 15px; height: 15px; flex-shrink: 0;" />
+                            <span>Scan Photo</span>
+                            <input type="file" accept="image/*" capture="environment" class="hidden" @change="scanPhoto($event)" />
+                        </label>
                     </div>
 
                     <div
                         wire:ignore
-                        id="henley-qr-reader"
-                        class="w-full overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-950/90"
                         x-show="cameraActive"
                         x-cloak
-                    ></div>
+                        class="w-full overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800 bg-black"
+                        style="min-height: 280px;"
+                    >
+                        <div id="henley-qr-reader" style="width: 100%; min-height: 280px;"></div>
+                    </div>
 
                     <div x-show="cameraError" x-cloak class="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs text-amber-800 dark:text-amber-300" x-text="cameraError"></div>
 

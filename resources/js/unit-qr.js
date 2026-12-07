@@ -61,26 +61,90 @@ function createScanner(elementId, onScanCallback) {
     let lastCode = '';
     let lastAt = 0;
 
+    const handleDecode = (decodedText) => {
+        const now = Date.now();
+        if (decodedText === lastCode && now - lastAt < 2500) {
+            return;
+        }
+        lastCode = decodedText;
+        lastAt = now;
+        playBeep();
+        onScanCallback(decodedText);
+    };
+
+    const makeConfig = () => ({
+        fps: 10,
+        aspectRatio: 1.0,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const minEdge = Math.min(viewfinderWidth || 280, viewfinderHeight || 280);
+            const size = Math.max(160, Math.min(280, Math.floor(minEdge * 0.72)));
+            return { width: size, height: size };
+        },
+    });
+
+    const enforceVideoVisibility = () => {
+        const container = document.getElementById(elementId);
+        if (!container) return;
+        const video = container.querySelector('video');
+        if (video) {
+            video.setAttribute('playsinline', 'true');
+            video.setAttribute('webkit-playsinline', 'true');
+            video.muted = true;
+            video.style.width = '100%';
+            video.style.minHeight = '260px';
+            video.style.objectFit = 'cover';
+            video.style.display = 'block';
+        }
+    };
+
     return {
         async start() {
             if (running) return;
+            const el = document.getElementById(elementId);
+            if (!el) {
+                throw new Error('Scanner viewport element not found.');
+            }
+            el.innerHTML = '';
             scanner = new Html5Qrcode(elementId);
             running = true;
-            await scanner.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: { width: 230, height: 230 } },
-                (decodedText) => {
-                    const now = Date.now();
-                    if (decodedText === lastCode && now - lastAt < 2500) {
-                        return;
-                    }
-                    lastCode = decodedText;
-                    lastAt = now;
-                    playBeep();
-                    onScanCallback(decodedText);
-                },
-                () => {}
-            );
+
+            const config = makeConfig();
+            try {
+                await scanner.start({ facingMode: 'environment' }, config, handleDecode, () => {});
+            } catch (primaryErr) {
+                // Fallback for laptops/devices where "environment" constraint isn't available
+                const cameras = await Html5Qrcode.getCameras();
+                if (!cameras || cameras.length === 0) {
+                    running = false;
+                    scanner = null;
+                    throw primaryErr;
+                }
+                const preferred = cameras.find((c) => /back|rear|environment/i.test(c.label || '')) || cameras[0];
+                await scanner.start(preferred.id, config, handleDecode, () => {});
+            }
+
+            setTimeout(enforceVideoVisibility, 100);
+            setTimeout(enforceVideoVisibility, 400);
+        },
+        async scanImageFile(file) {
+            const tempId = elementId + '-file-tmp';
+            let tmp = document.getElementById(tempId);
+            if (!tmp) {
+                tmp = document.createElement('div');
+                tmp.id = tempId;
+                tmp.style.display = 'none';
+                document.body.appendChild(tmp);
+            }
+            const fileScanner = new Html5Qrcode(tempId);
+            try {
+                const decoded = await fileScanner.scanFile(file, false);
+                playBeep();
+                onScanCallback(decoded);
+            } finally {
+                try {
+                    fileScanner.clear();
+                } catch (_) {}
+            }
         },
         async stop() {
             if (!scanner || !running) return;
