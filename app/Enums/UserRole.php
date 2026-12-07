@@ -9,6 +9,7 @@ enum UserRole: string
     case SUPER_ADMIN = 'super_admin';
     case ADMIN = 'admin';
     case VENDOR = 'vendor';
+    case DISTRIBUTOR = 'distributor';
     case CUSTOMER = 'customer';
 
     public function label(): string
@@ -17,6 +18,7 @@ enum UserRole: string
             self::SUPER_ADMIN => 'Super Administrator',
             self::ADMIN => 'Administrator',
             self::VENDOR => 'Estate / Vendor Partner',
+            self::DISTRIBUTOR => 'Distributor / Store / Sales',
             self::CUSTOMER => 'Storefront Customer',
         };
     }
@@ -27,6 +29,7 @@ enum UserRole: string
             self::SUPER_ADMIN => 'danger',
             self::ADMIN => 'primary',
             self::VENDOR => 'warning',
+            self::DISTRIBUTOR => 'success',
             self::CUSTOMER => 'info',
         };
     }

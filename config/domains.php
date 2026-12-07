@@ -24,6 +24,8 @@ return [
 
     'vendor' => env('VENDOR_DOMAIN', 'vendor.henley.com'),
 
+    'distributor' => env('DISTRIBUTOR_DOMAIN', 'distributor.henley.com'),
+
     'storefront' => env('STOREFRONT_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
 
 ];

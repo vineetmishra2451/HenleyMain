@@ -79,6 +79,7 @@ class UserResource extends Resource
                                         UserRole::SUPER_ADMIN->value => 'Super Administrator',
                                         UserRole::ADMIN->value => 'Administrator',
                                         UserRole::VENDOR->value => 'Estate / Vendor Partner',
+                                        UserRole::DISTRIBUTOR->value => 'Distributor / Store / Sales',
                                         UserRole::CUSTOMER->value => 'Storefront Customer',
                                     ])
                                     ->live(),
@@ -89,6 +90,12 @@ class UserResource extends Resource
                             ->searchable()
                             ->preload()
                             ->visible(fn (callable $get): bool => in_array($get('role'), ['vendor', UserRole::VENDOR->value], true)),
+                        Select::make('distributor_id')
+                            ->label('Linked Distributor / Store / Salesperson')
+                            ->relationship('distributor', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->visible(fn (callable $get): bool => in_array($get('role'), ['distributor', UserRole::DISTRIBUTOR->value], true)),
                         Grid::make(2)
                             ->schema([
                                 TextInput::make('password')

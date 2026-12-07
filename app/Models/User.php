@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Contracts\TwoFactorAuthenticatable;
+use App\Enums\DistributorStatus;
 use App\Enums\UserRole;
 use App\Models\Concerns\HasTwoFactorAuthentication;
 use Database\Factories\UserFactory;
@@ -53,6 +54,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
         'password',
         'role',
         'vendor_id',
+        'distributor_id',
         'is_active',
         'referral_code',
         'wallet_balance',
@@ -97,6 +99,16 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(Vendor::class);
+    }
+
+    /**
+     * Associated Distributor / Retail Store / Salesperson profile.
+     *
+     * @return BelongsTo<Distributor, $this>
+     */
+    public function distributor(): BelongsTo
+    {
+        return $this->belongsTo(Distributor::class);
     }
 
     /**
@@ -249,12 +261,19 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
         if ($panel->getId() === 'admin') {
             return ($this->hasRole(['super_admin', 'admin', 'Super Admin', 'Admin'])
                 || $this->role === UserRole::SUPER_ADMIN || $this->role === UserRole::ADMIN)
-                && ! ($this->hasRole(['vendor', 'Vendor']) && ! $this->hasRole(['super_admin', 'admin', 'Super Admin', 'Admin']));
+                && ! ($this->hasRole(['vendor', 'Vendor', 'distributor', 'Distributor']) && ! $this->hasRole(['super_admin', 'admin', 'Super Admin', 'Admin']));
         }
 
         if ($panel->getId() === 'vendor') {
             return ($this->hasRole(['vendor', 'Vendor']) || $this->role === UserRole::VENDOR)
                 && ! empty($this->vendor_id)
+                && ! $this->hasRole(['super_admin', 'admin', 'Super Admin', 'Admin']);
+        }
+
+        if ($panel->getId() === 'distributor') {
+            return ($this->hasRole(['distributor', 'Distributor']) || $this->role === UserRole::DISTRIBUTOR)
+                && ! empty($this->distributor_id)
+                && $this->distributor?->status === DistributorStatus::ACTIVE
                 && ! $this->hasRole(['super_admin', 'admin', 'Super Admin', 'Admin']);
         }
 
@@ -271,7 +290,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['name', 'email', 'phone', 'role', 'vendor_id', 'is_active'])
+            ->logOnly(['name', 'email', 'phone', 'role', 'vendor_id', 'distributor_id', 'is_active'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();
     }

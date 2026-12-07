@@ -7,6 +7,10 @@ namespace App\Providers;
 use App\Enums\UserRole;
 use App\Models\Coupon;
 use App\Models\Customer;
+use App\Models\Distributor;
+use App\Models\DistributorInventory;
+use App\Models\DistributorRestockRequest;
+use App\Models\DistributorSale;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -16,6 +20,10 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Policies\CouponPolicy;
 use App\Policies\CustomerPolicy;
+use App\Policies\DistributorInventoryPolicy;
+use App\Policies\DistributorPolicy;
+use App\Policies\DistributorRestockRequestPolicy;
+use App\Policies\DistributorSalePolicy;
 use App\Policies\OrderItemPolicy;
 use App\Policies\OrderPolicy;
 use App\Policies\ProductPolicy;
@@ -46,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
         Coupon::class => CouponPolicy::class,
         Customer::class => CustomerPolicy::class,
         Review::class => ReviewPolicy::class,
+        Distributor::class => DistributorPolicy::class,
+        DistributorInventory::class => DistributorInventoryPolicy::class,
+        DistributorSale::class => DistributorSalePolicy::class,
+        DistributorRestockRequest::class => DistributorRestockRequestPolicy::class,
     ];
 
     /**

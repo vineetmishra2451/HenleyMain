@@ -13,6 +13,8 @@ enum StockMovementReason: string
     case MANUAL_ADJUSTMENT = 'manual_adjustment';
     case DAMAGED = 'damaged';
     case RETURN_RESTOCK = 'return_restock';
+    case DISTRIBUTOR_ALLOCATION = 'distributor_allocation';
+    case DISTRIBUTOR_RETURN = 'distributor_return';
 
     public function label(): string
     {
@@ -24,6 +26,8 @@ enum StockMovementReason: string
             self::MANUAL_ADJUSTMENT => 'Manual Inventory Adjustment',
             self::DAMAGED => 'Damaged / Expired Leaf',
             self::RETURN_RESTOCK => 'Customer Return Restock',
+            self::DISTRIBUTOR_ALLOCATION => 'Assigned to Distributor / Store',
+            self::DISTRIBUTOR_RETURN => 'Recalled from Distributor / Store',
         };
     }
 
@@ -37,6 +41,8 @@ enum StockMovementReason: string
             self::MANUAL_ADJUSTMENT => 'warning',
             self::DAMAGED => 'danger',
             self::RETURN_RESTOCK => 'info',
+            self::DISTRIBUTOR_ALLOCATION => 'warning',
+            self::DISTRIBUTOR_RETURN => 'success',
         };
     }
 }

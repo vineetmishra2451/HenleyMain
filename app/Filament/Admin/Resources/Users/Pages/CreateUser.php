@@ -28,10 +28,12 @@ class CreateUser extends CreateRecord
             UserRole::SUPER_ADMIN => 'super_admin',
             UserRole::ADMIN => 'admin',
             UserRole::VENDOR => 'vendor',
+            UserRole::DISTRIBUTOR => 'distributor',
             default => null,
         };
 
-        if ($roleName && Role::where('name', $roleName)->exists()) {
+        if ($roleName) {
+            Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
             $user->syncRoles([$roleName]);
         }
     }
