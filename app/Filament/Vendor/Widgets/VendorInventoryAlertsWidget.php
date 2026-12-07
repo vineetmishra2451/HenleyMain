@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Vendor\Widgets;
 
+use App\Filament\Vendor\Resources\Inventories\InventoryResource;
 use App\Models\Inventory;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -68,7 +69,7 @@ class VendorInventoryAlertsWidget extends BaseWidget
                     ->label('View Reserve')
                     ->icon('heroicon-m-eye')
                     ->color('gray')
-                    ->url(url('/inventory')),
+                    ->url(fn (): string => InventoryResource::getUrl('index')),
             ])
             ->paginated(false);
     }

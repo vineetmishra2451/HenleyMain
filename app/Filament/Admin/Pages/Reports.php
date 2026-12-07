@@ -44,6 +44,17 @@ class Reports extends Page
 
     public function mount(): void
     {
+        $aliases = [
+            'vendors' => 'vendor',
+            'tax' => 'revenue',
+            'orders' => 'order',
+            'products' => 'product',
+            'customers' => 'customer',
+        ];
+        if (isset($aliases[$this->activeReport])) {
+            $this->activeReport = $aliases[$this->activeReport];
+        }
+
         $allowed = ['sales', 'revenue', 'product', 'inventory', 'customer', 'vendor', 'order'];
         if (! in_array($this->activeReport, $allowed, true)) {
             $this->activeReport = 'sales';

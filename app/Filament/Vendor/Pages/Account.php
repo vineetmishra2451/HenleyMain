@@ -7,6 +7,7 @@ namespace App\Filament\Vendor\Pages;
 use App\Models\User;
 use App\Models\Vendor;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -154,6 +155,6 @@ class Account extends Page
         session()->invalidate();
         session()->regenerateToken();
 
-        $this->redirect('/login');
+        $this->redirect(Filament::getLoginUrl() ?? url('/vendor/login'));
     }
 }

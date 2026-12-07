@@ -49,7 +49,7 @@
 
                 <div style="display: flex; align-items: center; gap: 0.75rem; align-self: flex-start;">
                     <x-filament::button
-                        href="{{ url('/account') }}"
+                        href="{{ \App\Filament\Vendor\Pages\Account::getUrl() }}"
                         tag="a"
                         color="gray"
                         size="sm"
@@ -59,7 +59,7 @@
                     </x-filament::button>
 
                     <x-filament::button
-                        href="{{ url('/orders') }}"
+                        href="{{ \App\Filament\Vendor\Resources\Orders\OrderResource::getUrl('index') }}"
                         tag="a"
                         color="primary"
                         size="sm"

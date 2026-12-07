@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Admin\Resources\Products\ProductResource;
 use App\Models\Inventory;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -59,7 +60,9 @@ class InventoryAlertsWidget extends BaseWidget
                     ->label('View')
                     ->icon('heroicon-m-eye')
                     ->color('gray')
-                    ->url(fn (Inventory $record): string => url('/products/' . ($record->variant?->product?->id ?? ''))),
+                    ->url(fn (Inventory $record): string => $record->variant?->product
+                        ? ProductResource::getUrl('edit', ['record' => $record->variant->product])
+                        : ProductResource::getUrl('index')),
             ])
             ->paginated(false);
     }

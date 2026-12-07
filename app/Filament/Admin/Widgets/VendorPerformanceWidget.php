@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Admin\Resources\Vendors\VendorResource;
 use App\Models\Vendor;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -35,7 +36,7 @@ class VendorPerformanceWidget extends BaseWidget
                     ->label('View All')
                     ->icon('heroicon-m-arrow-top-right-on-square')
                     ->color('primary')
-                    ->url(url('/vendors')),
+                    ->url(fn (): string => VendorResource::getUrl('index')),
             ])
             ->columns([
                 TextColumn::make('business_name')
@@ -75,7 +76,7 @@ class VendorPerformanceWidget extends BaseWidget
                     ->label('Details')
                     ->icon('heroicon-m-eye')
                     ->color('gray')
-                    ->url(fn (Vendor $record): string => url('/vendors/' . $record->id)),
+                    ->url(fn (Vendor $record): string => VendorResource::getUrl('edit', ['record' => $record])),
             ])
             ->paginated(false);
     }

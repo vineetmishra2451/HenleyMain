@@ -6,6 +6,7 @@ namespace App\Filament\Admin\Resources\Vendors\RelationManagers;
 
 use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
+use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\Order;
 use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -67,7 +68,7 @@ class OrdersRelationManager extends RelationManager
                 Action::make('view')
                     ->label('View Order')
                     ->icon('heroicon-m-eye')
-                    ->url(fn (Order $record): string => url("/admin/orders/{$record->order_number}")),
+                    ->url(fn (Order $record): string => OrderResource::getUrl('view', ['record' => $record])),
             ]);
     }
 }
