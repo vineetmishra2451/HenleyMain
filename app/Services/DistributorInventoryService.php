@@ -7,6 +7,8 @@ namespace App\Services;
 use App\Enums\DistributorMovementType;
 use App\Enums\DistributorPaymentMode;
 use App\Enums\DistributorSaleStatus;
+use App\Enums\ProductUnitEventType;
+use App\Enums\ProductUnitStatus;
 use App\Enums\RestockRequestStatus;
 use App\Enums\StockMovementReason;
 use App\Models\Distributor;
@@ -16,6 +18,8 @@ use App\Models\DistributorSale;
 use App\Models\DistributorSaleItem;
 use App\Models\DistributorStockMovement;
 use App\Models\Inventory;
+use App\Models\ProductUnit;
+use App\Models\ProductUnitEvent;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Models\User;
@@ -285,6 +289,12 @@ class DistributorInventoryService
                     ? trim(($variant->product?->name ?? 'Product') . ' ' . ($variant->option_label ? "({$variant->option_label})" : ''))
                     : "Variant #{$variantId}";
 
+                if (empty($saleMeta['_serialized_sale']) && ($variant?->product?->requires_unit_serialization ?? false)) {
+                    throw new InvalidArgumentException(
+                        "{$label} requires piece-level QR code tracking. Please use the \"Scan & Sell (QR)\" screen to scan each tin/box."
+                    );
+                }
+
                 if (! $inv || $inv->quantity_on_hand < $totalNeeded) {
                     $available = $inv?->quantity_on_hand ?? 0;
 
@@ -473,6 +483,45 @@ class DistributorInventoryService
                 'voided_by_user_id' => $admin->id,
                 'voided_at' => now(),
             ]);
+
+            // Restore any serialized ProductUnits linked to this sale back to ASSIGNED so they can be resold
+            $linkedUnits = ProductUnit::withoutGlobalScopes()
+                ->where('distributor_sale_id', $lockedSale->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($linkedUnits->isNotEmpty()) {
+                $now = now();
+                $unitEvents = [];
+
+                foreach ($linkedUnits as $unit) {
+                    $unit->update([
+                        'status' => ProductUnitStatus::ASSIGNED,
+                        'distributor_sale_id' => null,
+                        'distributor_sale_item_id' => null,
+                        'sold_by_user_id' => null,
+                        'sold_at' => null,
+                        'sold_price' => null,
+                        'unlogged_sale_flagged_at' => null,
+                    ]);
+
+                    $unitEvents[] = [
+                        'product_unit_id' => $unit->id,
+                        'event_type' => ProductUnitEventType::SALE_VOIDED->value,
+                        'actor_id' => $admin->id,
+                        'distributor_id' => $lockedSale->distributor_id,
+                        'distributor_sale_id' => $lockedSale->id,
+                        'metadata' => json_encode([
+                            'sale_number' => $lockedSale->sale_number,
+                            'reason' => $finalReason,
+                        ]),
+                        'created_at' => $now,
+                    ];
+                }
+
+                ProductUnitEvent::insert($unitEvents);
+            }
 
             return $lockedSale->fresh('items');
         });

@@ -8,6 +8,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/css/filament/panels.css',
                 'resources/js/app.js',
+                'resources/js/unit-qr.js',
             ],
             refresh: true,
         }),

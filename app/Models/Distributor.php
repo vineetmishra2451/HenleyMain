@@ -108,6 +108,14 @@ class Distributor extends Model
         return $this->hasMany(DistributorRestockRequest::class);
     }
 
+    /**
+     * @return HasMany<ProductUnit, $this>
+     */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class);
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

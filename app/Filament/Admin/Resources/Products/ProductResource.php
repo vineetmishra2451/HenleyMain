@@ -130,6 +130,10 @@ class ProductResource extends Resource
                                     ->label('Featured in Catalog')
                                     ->inline(false),
                             ]),
+                        Toggle::make('requires_unit_serialization')
+                            ->label('Require Piece-Level QR Scan on Distributor Sales')
+                            ->helperText('When ON, distributors/stores must scan each piece\'s unique QR code in "Scan & Sell" instead of logging bulk quantities.')
+                            ->default(false),
                     ]),
 
                 Section::make('Media')

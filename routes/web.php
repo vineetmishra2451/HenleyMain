@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Admin\ProductUnitLabelController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\UnitScanController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\OtpLogin;
@@ -60,6 +62,18 @@ if (config('domains.panel_mode', 'domain') !== 'path') {
         return redirect('http://' . config('domains.vendor', 'vendor.henley.com'));
     })->name('vendor.redirect');
 }
+
+// Serialized Piece QR Scan & Admin Printable Label Sheets
+Route::get('/u/{code}', [UnitScanController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('units.scan');
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('/admin/unit-labels/print', [ProductUnitLabelController::class, 'print'])
+        ->name('admin.unit-labels.print');
+    Route::get('/admin/unit-labels/csv', [ProductUnitLabelController::class, 'csv'])
+        ->name('admin.unit-labels.csv');
+});
 
 // Guest Storefront Authentication Routes
 Route::middleware('guest')->group(function (): void {

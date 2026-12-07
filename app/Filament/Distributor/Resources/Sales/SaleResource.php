@@ -269,6 +269,20 @@ class SaleResource extends Resource
                             ])
                             ->columns(7),
                     ]),
+
+                Section::make('Scanned QR Piece Codes')
+                    ->visible(fn (DistributorSale $record): bool => $record->units()->exists())
+                    ->schema([
+                        RepeatableEntry::make('units')
+                            ->label('')
+                            ->schema([
+                                TextEntry::make('unit_code')->label('Piece Code')->fontFamily('mono')->weight('bold')->copyable(),
+                                TextEntry::make('variant.product.name')->label('Product'),
+                                TextEntry::make('variant.option_label')->label('Variant'),
+                                TextEntry::make('sold_price')->label('Sold Price')->money('INR'),
+                            ])
+                            ->columns(4),
+                    ]),
             ]);
     }
 

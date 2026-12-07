@@ -14,6 +14,7 @@ use App\Models\DistributorSale;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\ProductUnit;
 use App\Models\Review;
 use App\Models\Shipment;
 use App\Models\User;
@@ -27,6 +28,7 @@ use App\Policies\DistributorSalePolicy;
 use App\Policies\OrderItemPolicy;
 use App\Policies\OrderPolicy;
 use App\Policies\ProductPolicy;
+use App\Policies\ProductUnitPolicy;
 use App\Policies\ReviewPolicy;
 use App\Policies\ShipmentPolicy;
 use App\Policies\VendorPolicy;
@@ -58,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         DistributorInventory::class => DistributorInventoryPolicy::class,
         DistributorSale::class => DistributorSalePolicy::class,
         DistributorRestockRequest::class => DistributorRestockRequestPolicy::class,
+        ProductUnit::class => ProductUnitPolicy::class,
     ];
 
     /**

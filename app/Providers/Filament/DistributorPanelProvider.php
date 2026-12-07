@@ -41,7 +41,7 @@ class DistributorPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
                 fn () => (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
-                    ? app(Vite::class)('resources/css/filament/panels.css')
+                    ? app(Vite::class)(['resources/css/filament/panels.css', 'resources/js/unit-qr.js'])
                     : ''
             )
             ->colors([

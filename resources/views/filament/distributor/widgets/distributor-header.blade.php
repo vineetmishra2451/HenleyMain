@@ -45,11 +45,21 @@
                 <x-filament::button
                     href="{{ \App\Filament\Distributor\Resources\Sales\SaleResource::getUrl('create') }}"
                     tag="a"
-                    color="primary"
+                    color="gray"
                     size="sm"
                     icon="heroicon-o-plus-circle"
                 >
-                    Log New Sale
+                    Log Sale
+                </x-filament::button>
+
+                <x-filament::button
+                    href="{{ \App\Filament\Distributor\Pages\ScanSell::getUrl() }}"
+                    tag="a"
+                    color="primary"
+                    size="sm"
+                    icon="heroicon-o-qr-code"
+                >
+                    Scan & Sell (QR)
                 </x-filament::button>
             </div>
         </div>

@@ -103,4 +103,12 @@ class DistributorSale extends Model
     {
         return $this->hasMany(DistributorSaleItem::class);
     }
+
+    /**
+     * @return HasMany<ProductUnit, $this>
+     */
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class, 'distributor_sale_id');
+    }
 }

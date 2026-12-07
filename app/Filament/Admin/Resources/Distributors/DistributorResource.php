@@ -13,10 +13,12 @@ use App\Filament\Admin\Resources\Distributors\Pages\ListDistributors;
 use App\Filament\Admin\Resources\Distributors\RelationManagers\AssignedInventoryRelationManager;
 use App\Filament\Admin\Resources\Distributors\RelationManagers\SalesRelationManager;
 use App\Filament\Admin\Resources\Distributors\RelationManagers\StockMovementsRelationManager;
+use App\Filament\Admin\Resources\Distributors\RelationManagers\TrackedUnitsRelationManager;
 use App\Models\Distributor;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\DistributorInventoryService;
+use App\Services\ProductUnitService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
@@ -242,6 +244,7 @@ class DistributorResource extends Resource
     {
         return [
             AssignedInventoryRelationManager::class,
+            TrackedUnitsRelationManager::class,
             SalesRelationManager::class,
             StockMovementsRelationManager::class,
         ];
@@ -318,6 +321,10 @@ class DistributorResource extends Resource
                     ->label('Deduct from Central Warehouse Stock')
                     ->helperText('Recommended: keeps central warehouse and online storefront stock accurate.')
                     ->default(true),
+                Toggle::make('generate_qr_labels')
+                    ->label('Generate Unique QR Stickers for Each Assigned Piece')
+                    ->helperText('Creates individual HNL-XXXX-YYYY codes for every unit so the distributor can scan each tin on sale.')
+                    ->default(false),
                 Textarea::make('notes')
                     ->label('Dispatch / Allocation Note')
                     ->placeholder('e.g. Monthly store stock allocation — Challan #CH-042')
@@ -328,11 +335,14 @@ class DistributorResource extends Resource
                 /** @var User $actor */
                 $actor = Auth::user();
                 $service = app(DistributorInventoryService::class);
+                $unitService = app(ProductUnitService::class);
                 $deduct = (bool) ($data['deduct_from_warehouse'] ?? true);
+                $generateQr = (bool) ($data['generate_qr_labels'] ?? false);
                 $notes = filled($data['notes'] ?? null) ? (string) $data['notes'] : null;
 
                 $assignedCount = 0;
                 $totalUnits = 0;
+                $generatedUnitIds = [];
 
                 try {
                     foreach (($data['items'] ?? []) as $item) {
@@ -344,15 +354,30 @@ class DistributorResource extends Resource
                             ? (int) $item['low_stock_threshold']
                             : null;
 
-                        $service->assignStock(
-                            distributor: $distributor,
-                            variant: $variant,
-                            quantity: $qty,
-                            actor: $actor,
-                            notes: $notes,
-                            deductFromWarehouse: $deduct,
-                            lowStockThreshold: $threshold,
-                        );
+                        if ($generateQr) {
+                            $batch = $unitService->generateAndAssignBatch(
+                                distributor: $distributor,
+                                variant: $variant,
+                                quantity: $qty,
+                                admin: $actor,
+                                meta: ['notes' => $notes],
+                                deductFromWarehouse: $deduct,
+                                lowStockThreshold: $threshold,
+                            );
+                            foreach ($batch->units as $unit) {
+                                $generatedUnitIds[] = $unit->id;
+                            }
+                        } else {
+                            $service->assignStock(
+                                distributor: $distributor,
+                                variant: $variant,
+                                quantity: $qty,
+                                actor: $actor,
+                                notes: $notes,
+                                deductFromWarehouse: $deduct,
+                                lowStockThreshold: $threshold,
+                            );
+                        }
 
                         $assignedCount++;
                         $totalUnits += $qty;
@@ -368,11 +393,27 @@ class DistributorResource extends Resource
                     return;
                 }
 
-                Notification::make()
-                    ->title('Inventory Assigned Successfully')
+                $notification = Notification::make()
+                    ->title($generateQr ? 'Inventory Assigned & QR Stickers Generated' : 'Inventory Assigned Successfully')
                     ->body("Assigned {$totalUnits} units across {$assignedCount} SKU(s) to {$distributor->name}.")
-                    ->success()
-                    ->send();
+                    ->success();
+
+                if (! empty($generatedUnitIds)) {
+                    $idsParam = implode(',', $generatedUnitIds);
+                    $notification
+                        ->persistent()
+                        ->actions([
+                            Action::make('printAssignedStickers')
+                                ->label('Print QR Stickers')
+                                ->url(route('admin.unit-labels.print', ['ids' => $idsParam]), shouldOpenInNewTab: true)
+                                ->button(),
+                            Action::make('downloadAssignedCsv')
+                                ->label('Download CSV')
+                                ->url(route('admin.unit-labels.csv', ['ids' => $idsParam]), shouldOpenInNewTab: true),
+                        ]);
+                }
+
+                $notification->send();
             });
     }
 

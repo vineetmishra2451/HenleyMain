@@ -1,11 +1,11 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-DGGL5Ht4.css",
+    "file": "assets/app-DOoP-uff.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/css/filament/panels.css": {
-    "file": "assets/panels-zNwyaxht.css",
+    "file": "assets/panels-CXLhpHqz.css",
     "src": "resources/css/filament/panels.css",
     "isEntry": true
   },
@@ -13,6 +13,12 @@
     "file": "assets/app-DUr89oQr.js",
     "name": "app",
     "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/unit-qr.js": {
+    "file": "assets/unit-qr-B3E4pU6Y.js",
+    "name": "unit-qr",
+    "src": "resources/js/unit-qr.js",
     "isEntry": true
   }
 }
