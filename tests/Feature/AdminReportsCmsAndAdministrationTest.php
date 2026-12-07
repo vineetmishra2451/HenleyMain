@@ -207,7 +207,7 @@ class AdminReportsCmsAndAdministrationTest extends TestCase
         $log = Activity::first();
         if ($log) {
             $this->assertFalse(ActivityLogResource::canEdit($log));
-            $this->assertFalse(ActivityLogResource::canDelete($log));
+            $this->assertTrue(ActivityLogResource::canDelete($log));
         }
     }
 }

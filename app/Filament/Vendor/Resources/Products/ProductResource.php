@@ -75,19 +75,16 @@ class ProductResource extends Resource
                             ->required()
                             ->maxLength(255)
                             ->unique(Product::class, 'slug', ignoreRecord: true),
-                        Grid::make(2)
-                            ->schema([
-                                Select::make('categories')
-                                    ->relationship('categories', 'name')
-                                    ->multiple()
-                                    ->preload()
-                                    ->label('Categories'),
-                                Select::make('brand_id')
-                                    ->relationship('brand', 'name')
-                                    ->searchable()
-                                    ->preload()
-                                    ->label('Brand'),
-                            ]),
+                        Select::make('categories')
+                            ->relationship('categories', 'name')
+                            ->multiple()
+                            ->preload()
+                            ->label('Categories'),
+                        Select::make('brand_id')
+                            ->relationship('brand', 'name')
+                            ->searchable()
+                            ->preload()
+                            ->label('Brand'),
                         Textarea::make('short_description')
                             ->rows(2)
                             ->label('Short Description')

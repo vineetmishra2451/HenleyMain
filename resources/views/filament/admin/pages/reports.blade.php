@@ -136,21 +136,30 @@
             </div>
 
             <!-- Visual Bar/Area Representation -->
-            <div class="pt-8 pb-2">
-                <div class="h-52 w-full flex items-end gap-1.5 sm:gap-2">
-                    @foreach($chartData['datasets'][0]['data'] as $idx => $val)
+            @php
+                $barValues = $chartData['datasets'][0]['data'] ?? [];
+                $totalBars = count($barValues);
+                $labelStep = $totalBars > 16 ? 5 : ($totalBars > 10 ? 2 : 1);
+            @endphp
+            <div class="pt-8 pb-2 overflow-hidden">
+                <div class="h-52 w-full flex items-end gap-1 sm:gap-1.5">
+                    @foreach($barValues as $idx => $val)
                         @php
                             $pct = $maxVal > 0 ? ($val / $maxVal) * 100 : 0;
                             $lbl = $chartData['labels'][$idx] ?? '';
+                            $showLabel = ($idx === 0) || ($idx === $totalBars - 1) || ($idx % $labelStep === 0);
+                            $tooltipAlign = $idx === 0
+                                ? 'left-0'
+                                : ($idx === $totalBars - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2');
                         @endphp
-                        <div class="flex-1 h-full flex flex-col items-center justify-end gap-1.5 group relative">
-                            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 bg-gray-900 dark:bg-gray-800 text-white text-[10px] font-medium px-2 py-1 rounded shadow-md border border-gray-700 whitespace-nowrap z-20">
+                        <div class="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5 group relative">
+                            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity absolute -top-7 {{ $tooltipAlign }} bg-gray-900 dark:bg-gray-800 text-white text-[10px] font-medium px-2 py-1 rounded shadow-md border border-gray-700 whitespace-nowrap z-20">
                                 {{ $lbl }}: {{ is_numeric($val) ? number_format($val) : $val }}
                             </div>
                             <div class="w-full flex-1 flex items-end">
                                 <div class="w-full bg-[#4B1421]/25 dark:bg-[#E6C687]/35 rounded-t-md group-hover:bg-[#4B1421] dark:group-hover:bg-[#E6C687] transition-colors" style="height: {{ max(10, $pct) }}%;"></div>
                             </div>
-                            <span class="text-[10px] text-gray-500 dark:text-gray-400 truncate w-full text-center hidden sm:block">{{ $lbl }}</span>
+                            <span class="text-[10px] leading-tight text-gray-500 dark:text-gray-400 h-4 w-full text-center truncate hidden sm:block">{{ $showLabel ? $lbl : '' }}</span>
                         </div>
                     @endforeach
                 </div>

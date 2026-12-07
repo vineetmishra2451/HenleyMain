@@ -6,6 +6,9 @@ namespace App\Filament\Admin\Resources\ActivityLogs;
 
 use App\Filament\Admin\Resources\ActivityLogs\Pages\ListActivityLogs;
 use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Textarea;
@@ -48,7 +51,12 @@ class ActivityLogResource extends Resource
 
     public static function canDelete(Model $record): bool
     {
-        return false;
+        return true;
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return true;
     }
 
     public static function form(Schema $schema): Schema
@@ -151,11 +159,18 @@ class ActivityLogResource extends Resource
                     ->options([
                         'default' => 'Default',
                         'auth' => 'Authentication',
+                        'distribution' => 'Distribution & QR',
                     ]),
             ])
             ->recordActions([
                 ViewAction::make()
                     ->modalHeading('Activity Event Inspection'),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                ]),
             ]);
     }
 
