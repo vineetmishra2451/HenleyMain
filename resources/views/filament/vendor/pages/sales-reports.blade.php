@@ -46,7 +46,7 @@
 
             <x-filament::section>
                 <p style="font-size: 0.75rem; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Estimated Net Payout</p>
-                <p style="font-size: 1.5rem; font-weight: 700; font-family: serif; color: #4B1421; margin: 0.25rem 0 0 0;">₹{{ number_format($totalNet) }}</p>
+                <p class="text-[#4B1421] dark:text-[#E6C687]" style="font-size: 1.5rem; font-weight: 700; font-family: serif; margin: 0.25rem 0 0 0;">₹{{ number_format($totalNet) }}</p>
                 <p style="font-size: 0.75rem; color: #10b981; margin: 0.35rem 0 0 0;">Direct bank transfer</p>
             </x-filament::section>
         </div>
@@ -86,7 +86,7 @@
                                 <td style="padding: 0.875rem 1rem; text-align: right; font-weight: 600;">₹{{ number_format($row['gross']) }}</td>
                                 <td style="padding: 0.875rem 1rem; text-align: right; color: #9ca3af;">₹{{ number_format($row['tax']) }}</td>
                                 <td style="padding: 0.875rem 1rem; text-align: right; color: #f43f5e;">-₹{{ number_format($row['commission']) }}</td>
-                                <td style="padding: 0.875rem 1rem; text-align: right; font-weight: 700; color: #4B1421;">₹{{ number_format($row['net']) }}</td>
+                                <td class="text-[#4B1421] dark:text-[#E6C687]" style="padding: 0.875rem 1rem; text-align: right; font-weight: 700;">₹{{ number_format($row['net']) }}</td>
                                 <td style="padding: 0.875rem 1rem; text-align: center;">
                                     <x-filament::badge :color="$row['status'] === 'Settled' ? 'success' : 'warning'" size="sm">
                                         {{ $row['status'] }}

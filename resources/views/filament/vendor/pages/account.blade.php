@@ -35,7 +35,7 @@
 
                     <div style="text-align: right;">
                         <span style="font-size: 0.75rem; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.05em; display: block;">Contract Commission</span>
-                        <span style="font-family: serif; font-size: 1.5rem; font-weight: 700; color: #4B1421;">
+                        <span class="text-[#4B1421] dark:text-[#E6C687]" style="font-family: serif; font-size: 1.5rem; font-weight: 700;">
                             {{ number_format((float) ($vendor?->commission_rate ?? 15.0), 1) }}%
                         </span>
                     </div>

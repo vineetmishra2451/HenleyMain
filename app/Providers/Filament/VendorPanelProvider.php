@@ -12,9 +12,11 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
@@ -37,6 +39,12 @@ class VendorPanelProvider extends PanelProvider
             ->brandName('Henley — Vendor')
             ->brandLogo(fn () => view('filament.vendor.logo'))
             ->favicon('/favicon.ico')
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn () => (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+                    ? app(Vite::class)('resources/css/filament/panels.css')
+                    : ''
+            )
             ->colors([
                 'primary' => Color::hex('#4B1421'),
             ])

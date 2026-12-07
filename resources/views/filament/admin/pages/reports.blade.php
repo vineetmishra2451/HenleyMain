@@ -21,7 +21,7 @@
                         <button
                             wire:click="setReport('{{ $key }}')"
                             type="button"
-                            class="inline-flex items-center gap-x-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap {{ $activeReport === $key ? 'bg-[#4B1421] text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800' }}"
+                            class="inline-flex items-center gap-x-2 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg transition-colors whitespace-nowrap {{ $activeReport === $key ? 'bg-[#4B1421] dark:bg-[#6E1F32] text-white shadow-sm ring-1 ring-[#4B1421]/20 dark:ring-[#E6C687]/40' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800' }}"
                         >
                             @if($key === 'sales')
                                 <x-heroicon-m-presentation-chart-line style="width: 16px; height: 16px; flex-shrink: 0;" />
@@ -125,7 +125,7 @@
                 </div>
                 <div class="flex items-center gap-4 text-xs font-medium">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded-full bg-[#4B1421] inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-[#4B1421] dark:bg-[#E6C687] inline-block"></span>
                         <span class="text-gray-700 dark:text-gray-300">Current Period</span>
                     </div>
                     <div class="flex items-center gap-1.5">
@@ -136,19 +136,21 @@
             </div>
 
             <!-- Visual Bar/Area Representation -->
-            <div class="pt-6 pb-2">
-                <div class="h-48 w-full flex items-end gap-1 sm:gap-2">
+            <div class="pt-8 pb-2">
+                <div class="h-52 w-full flex items-end gap-1.5 sm:gap-2">
                     @foreach($chartData['datasets'][0]['data'] as $idx => $val)
                         @php
                             $pct = $maxVal > 0 ? ($val / $maxVal) * 100 : 0;
                             $lbl = $chartData['labels'][$idx] ?? '';
                         @endphp
-                        <div class="flex-1 flex flex-col items-center gap-1 group relative">
-                            <div class="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-8 bg-gray-900 text-white text-[10px] px-2 py-0.5 rounded shadow whitespace-nowrap z-10">
+                        <div class="flex-1 h-full flex flex-col items-center justify-end gap-1.5 group relative">
+                            <div class="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity absolute -top-7 left-1/2 -translate-x-1/2 bg-gray-900 dark:bg-gray-800 text-white text-[10px] font-medium px-2 py-1 rounded shadow-md border border-gray-700 whitespace-nowrap z-20">
                                 {{ $lbl }}: {{ is_numeric($val) ? number_format($val) : $val }}
                             </div>
-                            <div class="w-full bg-[#4B1421]/15 dark:bg-[#4B1421]/30 rounded-t group-hover:bg-[#4B1421] transition-colors" style="height: {{ max(8, $pct) }}%;"></div>
-                            <span class="text-[9px] text-gray-400 truncate w-full text-center hidden sm:block">{{ $lbl }}</span>
+                            <div class="w-full flex-1 flex items-end">
+                                <div class="w-full bg-[#4B1421]/25 dark:bg-[#E6C687]/35 rounded-t-md group-hover:bg-[#4B1421] dark:group-hover:bg-[#E6C687] transition-colors" style="height: {{ max(10, $pct) }}%;"></div>
+                            </div>
+                            <span class="text-[10px] text-gray-500 dark:text-gray-400 truncate w-full text-center hidden sm:block">{{ $lbl }}</span>
                         </div>
                     @endforeach
                 </div>

@@ -1,7 +1,12 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-D-91mjZE.css",
+    "file": "assets/app-DZxdgPSA.css",
     "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/filament/panels.css": {
+    "file": "assets/panels-R3oitfQm.css",
+    "src": "resources/css/filament/panels.css",
     "isEntry": true
   },
   "resources/js/app.js": {

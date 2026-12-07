@@ -43,7 +43,7 @@
 
             <x-filament::section>
                 <p style="font-size: 0.75rem; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.05em; margin: 0;">Net Estate Payout</p>
-                <p style="font-size: 1.75rem; font-weight: 700; font-family: serif; color: #4B1421; margin: 0.25rem 0 0 0;">₹{{ number_format($metrics['net']) }}</p>
+                <p class="text-[#4B1421] dark:text-[#E6C687]" style="font-size: 1.75rem; font-weight: 700; font-family: serif; margin: 0.25rem 0 0 0;">₹{{ number_format($metrics['net']) }}</p>
                 <p style="font-size: 0.75rem; color: #10b981; font-weight: 500; margin: 0.5rem 0 0 0;">Auto-disbursed to verified account</p>
             </x-filament::section>
 
@@ -105,7 +105,7 @@
                             <td style="padding: 0.875rem 1rem; color: #9ca3af;">12 orders</td>
                             <td style="padding: 0.875rem 1rem; text-align: right;">₹134,200</td>
                             <td style="padding: 0.875rem 1rem; text-align: right; color: #f43f5e;">-₹20,130</td>
-                            <td style="padding: 0.875rem 1rem; text-align: right; font-weight: 700; color: #4B1421;">₹114,070</td>
+                            <td class="text-[#4B1421] dark:text-[#E6C687]" style="padding: 0.875rem 1rem; text-align: right; font-weight: 700;">₹114,070</td>
                             <td style="padding: 0.875rem 1rem; text-align: center;">
                                 <x-filament::badge color="warning" size="sm">Accruing</x-filament::badge>
                             </td>
