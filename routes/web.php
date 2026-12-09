@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Admin\ProductUnitLabelController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\BillingDocumentController;
 use App\Http\Controllers\UnitScanController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
@@ -73,6 +74,15 @@ Route::middleware('auth')->group(function (): void {
         ->name('admin.unit-labels.print');
     Route::get('/admin/unit-labels/csv', [ProductUnitLabelController::class, 'csv'])
         ->name('admin.unit-labels.csv');
+
+    Route::get('/billing/invoices/{invoice}/print', [BillingDocumentController::class, 'printInvoice'])
+        ->name('billing.invoices.print');
+    Route::get('/billing/invoices/{invoice}/pdf', [BillingDocumentController::class, 'downloadInvoicePdf'])
+        ->name('billing.invoices.pdf');
+    Route::get('/billing/credit-notes/{creditNote}/print', [BillingDocumentController::class, 'printCreditNote'])
+        ->name('billing.credit-notes.print');
+    Route::get('/billing/credit-notes/{creditNote}/pdf', [BillingDocumentController::class, 'downloadCreditNotePdf'])
+        ->name('billing.credit-notes.pdf');
 });
 
 // Guest Storefront Authentication Routes

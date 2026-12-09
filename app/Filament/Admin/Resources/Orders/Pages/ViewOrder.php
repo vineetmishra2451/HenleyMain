@@ -6,7 +6,9 @@ namespace App\Filament\Admin\Resources\Orders\Pages;
 
 use App\Enums\OrderStatus;
 use App\Filament\Admin\Resources\Orders\OrderResource;
+use App\Models\Invoice;
 use App\Models\Order;
+use App\Services\InvoiceService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
@@ -23,6 +25,33 @@ class ViewOrder extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('generateInvoice')
+                ->label('Generate GST Invoice')
+                ->icon('heroicon-m-document-plus')
+                ->color('warning')
+                ->visible(fn (Order $record): bool => ! $record->invoices()->exists())
+                ->action(function (Order $record): void {
+                    $invoices = app(InvoiceService::class)->generateForOrder($record, sendEmail: true);
+                    $numbers = $invoices->pluck('invoice_number')->implode(', ');
+                    Notification::make()
+                        ->title('GST Tax Invoice Generated')
+                        ->body("Issued {$numbers} for Order #{$record->order_number}.")
+                        ->success()
+                        ->send();
+                    $this->redirect(OrderResource::getUrl('view', ['record' => $record]));
+                }),
+            Action::make('printInvoice')
+                ->label('Print GST Invoice')
+                ->icon('heroicon-m-printer')
+                ->color('success')
+                ->visible(fn (Order $record): bool => $record->invoices()->exists())
+                ->url(fn (Order $record): string => route('billing.invoices.print', $record->invoices()->firstOrFail()), shouldOpenInNewTab: true),
+            Action::make('downloadInvoicePdf')
+                ->label('Download PDF')
+                ->icon('heroicon-m-arrow-down-tray')
+                ->color('gray')
+                ->visible(fn (Order $record): bool => $record->invoices()->exists())
+                ->url(fn (Order $record): string => route('billing.invoices.pdf', $record->invoices()->firstOrFail()), shouldOpenInNewTab: true),
             Action::make('updateStatus')
                 ->label('Update Status')
                 ->icon('heroicon-m-arrow-path')

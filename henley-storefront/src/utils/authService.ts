@@ -3,7 +3,17 @@
  * Backed by live Laravel PostgreSQL API (/api/auth/* & /api/account/*).
  */
 
-import { apiFetch, getAuthToken, setAuthToken } from "./apiClient";
+import { API_BASE_URL, apiFetch, getAuthToken, setAuthToken } from "./apiClient";
+
+export function buildAuthenticatedBillingUrl(path: string): string {
+  const token = getAuthToken();
+  const base = path.startsWith("http")
+    ? path
+    : `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
+  if (!token) return base;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}token=${encodeURIComponent(token)}`;
+}
 
 export interface AuthUser {
   id: string;
@@ -17,6 +27,29 @@ export interface AuthUser {
   emailVerified?: boolean;
 }
 
+export interface DashboardInvoice {
+  id: number;
+  invoiceNumber: string;
+  invoiceType: string;
+  status: string;
+  sellerName: string;
+  issuedAt: string;
+  taxAmount: number;
+  grandTotal: number;
+  pdfPath: string;
+  printPath: string;
+}
+
+export interface DashboardCreditNote {
+  id: number;
+  creditNoteNumber: string;
+  reasonLabel: string;
+  issuedAt: string;
+  totalAmount: number;
+  pdfPath: string;
+  printPath: string;
+}
+
 export interface DashboardOrder {
   id: number;
   orderNumber: string;
@@ -26,6 +59,9 @@ export interface DashboardOrder {
   paymentStatusLabel: string;
   paymentGateway: string | null;
   paymentMethod: string | null;
+  isB2b?: boolean;
+  buyerBusinessName?: string | null;
+  buyerGstin?: string | null;
   subtotal: number;
   discountAmount: number;
   shippingAmount: number;
@@ -42,6 +78,8 @@ export interface DashboardOrder {
     unitPrice: number;
     lineTotal: number;
   }[];
+  invoices?: DashboardInvoice[];
+  creditNotes?: DashboardCreditNote[];
 }
 
 export interface DashboardAddress {

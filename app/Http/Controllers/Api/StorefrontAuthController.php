@@ -302,7 +302,7 @@ class StorefrontAuthController extends Controller
 
         $orders = $user->orders()
             ->withoutGlobalScopes()
-            ->with(['items', 'shipments', 'payments'])
+            ->with(['items', 'shipments', 'payments', 'invoices', 'creditNotes'])
             ->latest('placed_at')
             ->limit(25)
             ->get()
@@ -319,6 +319,9 @@ class StorefrontAuthController extends Controller
                     'paymentStatusLabel' => $order->payment_status->label(),
                     'paymentGateway' => $latestPayment?->gateway,
                     'paymentMethod' => $latestPayment?->payment_method,
+                    'isB2b' => (bool) $order->is_b2b,
+                    'buyerBusinessName' => $order->buyer_business_name,
+                    'buyerGstin' => $order->buyer_gstin,
                     'subtotal' => (float) $order->subtotal,
                     'discountAmount' => (float) $order->discount_amount,
                     'shippingAmount' => (float) $order->shipping_amount,
@@ -334,6 +337,27 @@ class StorefrontAuthController extends Controller
                         'quantity' => $item->quantity,
                         'unitPrice' => (float) $item->unit_price,
                         'lineTotal' => (float) $item->line_total,
+                    ])->values()->all(),
+                    'invoices' => $order->invoices->map(fn ($inv): array => [
+                        'id' => $inv->id,
+                        'invoiceNumber' => $inv->invoice_number,
+                        'invoiceType' => $inv->invoice_type->value,
+                        'status' => $inv->status->label(),
+                        'sellerName' => $inv->seller_name,
+                        'issuedAt' => $inv->issued_at?->format('d M Y') ?? '',
+                        'taxAmount' => (float) $inv->total_tax_amount,
+                        'grandTotal' => (float) $inv->grand_total,
+                        'pdfPath' => "/api/account/invoices/{$inv->id}/pdf",
+                        'printPath' => "/api/account/invoices/{$inv->id}/print",
+                    ])->values()->all(),
+                    'creditNotes' => $order->creditNotes->map(fn ($cn): array => [
+                        'id' => $cn->id,
+                        'creditNoteNumber' => $cn->credit_note_number,
+                        'reasonLabel' => $cn->reason->label(),
+                        'issuedAt' => $cn->issued_at?->format('d M Y') ?? '',
+                        'totalAmount' => (float) $cn->total_amount,
+                        'pdfPath' => "/api/account/credit-notes/{$cn->id}/pdf",
+                        'printPath' => "/api/account/credit-notes/{$cn->id}/print",
                     ])->values()->all(),
                 ];
             })->values()->all();

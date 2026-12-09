@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Pages;
 
 use App\Models\Setting;
+use App\Support\IndianStates;
 use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -231,16 +232,19 @@ class ManageSettings extends Page
                                                 TextInput::make('free_shipping_threshold_paise')
                                                     ->label('Free Shipping Threshold (Paise)')
                                                     ->numeric()
+                                                    ->default('150000')
                                                     ->helperText('150000 paise = ₹1,500 complimentary delivery threshold')
                                                     ->required(),
                                                 TextInput::make('standard_shipping_rate_paise')
                                                     ->label('Standard Shipping (Paise)')
                                                     ->numeric()
+                                                    ->default('9000')
                                                     ->helperText('9000 paise = ₹90 standard delivery')
                                                     ->required(),
                                                 TextInput::make('express_shipping_rate_paise')
                                                     ->label('Express Air Delivery (Paise)')
                                                     ->numeric()
+                                                    ->default('25000')
                                                     ->helperText('25000 paise = ₹250 expedited delivery')
                                                     ->required(),
                                             ]),
@@ -259,42 +263,113 @@ class ManageSettings extends Page
                                     ]),
                             ]),
 
-                        // Tab 5: Tax
-                        Tab::make('Tax')
+                        // Tab 5: Tax & Billing
+                        Tab::make('Tax & Billing')
                             ->icon(Heroicon::OutlinedReceiptPercent)
                             ->schema([
-                                Section::make('Goods and Services Tax (GST) Compliance')
-                                    ->description('National tariff percentages, tea HSN classifications, and invoice GSTIN.')
+                                Section::make('Company Legal Entity & GSTIN')
+                                    ->description('Printed on all GST Tax Invoices, Credit Notes, and GSTR-1 exports.')
                                     ->schema([
                                         Grid::make(2)
                                             ->schema([
-                                                Select::make('tax_calculation_mode')
-                                                    ->label('Tax Pricing Mode')
-                                                    ->options([
-                                                        'inclusive' => 'Prices Inclusive of GST (Retail Recommended)',
-                                                        'exclusive' => 'Tax Added at Checkout (B2B Mode)',
-                                                    ])
-                                                    ->default('inclusive')
+                                                TextInput::make('company_legal_name')
+                                                    ->label('Registered Company Name')
+                                                    ->default('Henley Botanicals Pvt. Ltd.')
                                                     ->required(),
-                                                TextInput::make('default_gst_rate_percent')
-                                                    ->label('Standard GST Rate (%)')
-                                                    ->numeric()
-                                                    ->default('5.0')
-                                                    ->suffix('%')
+                                                TextInput::make('gstin_number')
+                                                    ->label('Company GSTIN')
+                                                    ->default('19AAACH7409R1ZZ')
+                                                    ->maxLength(15)
+                                                    ->helperText('15-digit Indian GSTIN (first 2 digits determine origin state)')
                                                     ->required(),
                                             ]),
                                         Grid::make(2)
                                             ->schema([
+                                                TextInput::make('company_pan')
+                                                    ->label('Company PAN')
+                                                    ->default('AAACH7409R')
+                                                    ->maxLength(10),
+                                                Select::make('company_billing_state')
+                                                    ->label('Company Billing State (Origin of Supply)')
+                                                    ->options(IndianStates::selectOptions())
+                                                    ->searchable()
+                                                    ->default('West Bengal')
+                                                    ->helperText('Used to determine Intra-State (CGST + SGST) vs Inter-State (IGST)')
+                                                    ->required(),
+                                            ]),
+                                        Textarea::make('company_billing_address')
+                                            ->label('Registered Billing Address')
+                                            ->rows(2)
+                                            ->default('Darjeeling Tea House, Siliguri, West Bengal - 734001, India')
+                                            ->required(),
+                                    ]),
+
+                                Section::make('GST Tariff & Invoice Numbering')
+                                    ->description('Financial year-wise sequential numbering (Apr–Mar), default GST rate, and HSN code.')
+                                    ->schema([
+                                        Grid::make(3)
+                                            ->schema([
+                                                Select::make('tax_calculation_mode')
+                                                    ->label('Tax Pricing Mode')
+                                                    ->options([
+                                                        'inclusive' => 'Prices Inclusive of GST (Retail)',
+                                                        'exclusive' => 'Tax Added at Checkout (Exclusive)',
+                                                    ])
+                                                    ->default('exclusive')
+                                                    ->required(),
+                                                TextInput::make('default_gst_rate_percent')
+                                                    ->label('Default GST Rate (%)')
+                                                    ->numeric()
+                                                    ->default('5.0')
+                                                    ->suffix('%')
+                                                    ->helperText('Fallback when a product has no custom GST rate')
+                                                    ->required(),
                                                 TextInput::make('hsn_default_tea')
-                                                    ->label('Default HSN Code for Tea')
+                                                    ->label('Default HSN Code')
                                                     ->default('0902')
-                                                    ->helperText('Harmonized System Nomenclature for tea leaf preparations')
+                                                    ->helperText('e.g. 0902 for Tea')
                                                     ->required(),
-                                                TextInput::make('gstin_number')
-                                                    ->label('Henley Botanicals GSTIN')
-                                                    ->default('19AAACH7409R1ZZ')
-                                                    ->helperText('15-digit alphanumeric state tax identification number')
+                                            ]),
+                                        Grid::make(3)
+                                            ->schema([
+                                                TextInput::make('invoice_prefix')
+                                                    ->label('Invoice Series Prefix')
+                                                    ->default('HNL')
+                                                    ->maxLength(10)
+                                                    ->helperText('Format: HNL/26-27/0001')
                                                     ->required(),
+                                                TextInput::make('credit_note_prefix')
+                                                    ->label('Credit Note Prefix')
+                                                    ->default('CN')
+                                                    ->maxLength(10)
+                                                    ->helperText('Format: CN/26-27/0001')
+                                                    ->required(),
+                                                TextInput::make('invoice_signatory_name')
+                                                    ->label('Authorized Signatory Label')
+                                                    ->default('Authorized Signatory — Henley Botanicals'),
+                                            ]),
+                                        Textarea::make('invoice_footer_notes')
+                                            ->label('Invoice Declaration / Footer Notes')
+                                            ->rows(2)
+                                            ->default('This is a computer-generated GST Tax Invoice and requires no physical signature.'),
+                                    ]),
+
+                                Section::make('Invoice Automation & Multi-Vendor Billing')
+                                    ->schema([
+                                        Grid::make(3)
+                                            ->schema([
+                                                Toggle::make('auto_generate_invoice')
+                                                    ->label('Auto-Generate Invoice on Order Confirmation')
+                                                    ->default(true)
+                                                    ->helperText('Automatically issue sequential GST invoice when order is confirmed/paid.'),
+                                                Toggle::make('auto_email_invoice')
+                                                    ->label('Auto-Email PDF Invoice to Customer')
+                                                    ->default(true)
+                                                    ->helperText('Emails the generated PDF tax invoice directly to the buyer.'),
+                                                Toggle::make('vendor_wise_invoicing')
+                                                    ->label('Vendor-Wise Split Invoicing')
+                                                    ->default(false)
+                                                    ->helperText('When ON, multi-vendor orders generate separate seller invoices per vendor using each vendor\'s GSTIN and state.'),
                                             ]),
                                     ]),
                             ]),
@@ -376,7 +451,12 @@ class ManageSettings extends Page
                 in_array($key, ['gateway', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'cod_enabled'], true) => 'payment',
                 in_array($key, ['mail_provider', 'mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password'], true) => 'email',
                 in_array($key, ['shipping_origin_country', 'shipping_origin_city', 'free_shipping_threshold_paise', 'standard_shipping_rate_paise', 'express_shipping_rate_paise', 'international_shipping_enabled', 'blocked_pincodes'], true) => 'shipping',
-                in_array($key, ['tax_calculation_mode', 'default_gst_rate_percent', 'hsn_default_tea', 'gstin_number'], true) => 'tax',
+                in_array($key, [
+                    'tax_calculation_mode', 'default_gst_rate_percent', 'hsn_default_tea', 'gstin_number',
+                    'company_legal_name', 'company_pan', 'company_billing_state', 'company_billing_address',
+                    'invoice_prefix', 'credit_note_prefix', 'invoice_signatory_name', 'invoice_footer_notes',
+                    'auto_generate_invoice', 'auto_email_invoice', 'vendor_wise_invoicing',
+                ], true) => 'tax',
                 in_array($key, ['default_meta_title', 'default_meta_description', 'default_og_image', 'google_analytics_id'], true) => 'seo',
                 in_array($key, ['cache_driver', 'inventory_low_stock_threshold', 'order_auto_archive_days', 'maintenance_mode'], true) => 'system',
                 default => 'custom',

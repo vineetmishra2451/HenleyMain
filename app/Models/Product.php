@@ -56,6 +56,7 @@ class Product extends Model
         'base_price',
         'compare_at_price',
         'tax_rate_percent',
+        'hsn_code',
         'weight_grams',
         'dimensions',
         'rating_average',

@@ -10,6 +10,7 @@ import {
   updateUserProfile,
   saveAddress,
   logoutUser,
+  buildAuthenticatedBillingUrl,
 } from "@/utils/authService";
 import { getSavedLocation, LocationServiceResult } from "@/utils/locationService";
 
@@ -289,11 +290,19 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border/70">
                       <div>
-                        <span className="font-mono text-xs font-bold text-maroon">
-                          Consignment #{order.orderNumber}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-maroon">
+                            Consignment #{order.orderNumber}
+                          </span>
+                          {order.isB2b && order.buyerGstin && (
+                            <span className="px-2 py-0.5 rounded-full bg-maroon/10 text-maroon font-mono text-[10px] font-semibold">
+                              B2B · GSTIN {order.buyerGstin}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-charcoal/50 mt-0.5">
                           Placed on {order.placedAt} · Payment: {order.paymentStatusLabel}
+                          {order.buyerBusinessName ? ` · ${order.buyerBusinessName}` : ""}
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sand text-charcoal text-xs font-sans font-medium self-start sm:self-auto">
@@ -316,6 +325,94 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
                         </div>
                       ))}
                     </div>
+
+                    {/* GST Tax Invoices & Credit Notes */}
+                    {((order.invoices && order.invoices.length > 0) ||
+                      (order.creditNotes && order.creditNotes.length > 0)) && (
+                      <div className="pt-3 border-t border-border/60 space-y-2.5">
+                        {order.invoices && order.invoices.length > 0 && (
+                          <div className="space-y-2">
+                            {order.invoices.map((inv) => (
+                              <div
+                                key={inv.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-white border border-border/75 text-xs font-sans"
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded bg-sand text-charcoal font-mono text-[10px] font-semibold uppercase">
+                                    {inv.invoiceType} Tax Invoice
+                                  </span>
+                                  <span className="font-mono font-semibold text-charcoal">
+                                    {inv.invoiceNumber}
+                                  </span>
+                                  <span className="text-[11px] text-charcoal/55">
+                                    {inv.issuedAt} · GST ₹{inv.taxAmount.toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={buildAuthenticatedBillingUrl(inv.printPath)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-md border border-border bg-ivory/60 text-charcoal hover:border-maroon hover:text-maroon text-[11px] font-medium transition"
+                                  >
+                                    View Invoice
+                                  </a>
+                                  <a
+                                    href={buildAuthenticatedBillingUrl(inv.pdfPath)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-md bg-maroon text-ivory hover:bg-maroon/90 text-[11px] font-medium transition"
+                                  >
+                                    Download PDF
+                                  </a>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {order.creditNotes && order.creditNotes.length > 0 && (
+                          <div className="space-y-2">
+                            {order.creditNotes.map((cn) => (
+                              <div
+                                key={cn.id}
+                                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg bg-warning/10 border border-warning/30 text-xs font-sans"
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded bg-warning/20 text-charcoal font-mono text-[10px] font-semibold uppercase">
+                                    Credit Note
+                                  </span>
+                                  <span className="font-mono font-semibold text-charcoal">
+                                    {cn.creditNoteNumber}
+                                  </span>
+                                  <span className="text-[11px] text-charcoal/70">
+                                    {cn.reasonLabel} · ₹{cn.totalAmount.toLocaleString("en-IN")} ({cn.issuedAt})
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={buildAuthenticatedBillingUrl(cn.printPath)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-md border border-border bg-white text-charcoal hover:border-maroon hover:text-maroon text-[11px] font-medium transition"
+                                  >
+                                    View
+                                  </a>
+                                  <a
+                                    href={buildAuthenticatedBillingUrl(cn.pdfPath)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-md bg-charcoal text-ivory hover:bg-charcoal/90 text-[11px] font-medium transition"
+                                  >
+                                    Download Credit Note PDF
+                                  </a>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <p className="text-xs font-sans text-charcoal/70">

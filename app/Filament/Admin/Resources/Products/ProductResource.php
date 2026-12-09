@@ -115,6 +115,21 @@ class ProductResource extends Resource
                             ]),
                         Grid::make(2)
                             ->schema([
+                                TextInput::make('tax_rate_percent')
+                                    ->label('GST Rate (%)')
+                                    ->numeric()
+                                    ->step('0.01')
+                                    ->default(5.00)
+                                    ->suffix('%')
+                                    ->helperText('Product-wise GST slab (0%, 5%, 12%, 18%, 28%)'),
+                                TextInput::make('hsn_code')
+                                    ->label('HSN Code')
+                                    ->maxLength(20)
+                                    ->placeholder('e.g. 0902')
+                                    ->helperText('0902 (Tea), 0908 (Cardamom), 0910 (Saffron/Spices)'),
+                            ]),
+                        Grid::make(2)
+                            ->schema([
                                 Select::make('status')
                                     ->options([
                                         ProductStatus::PUBLISHED->value => 'Active (Published)',
@@ -179,6 +194,12 @@ class ProductResource extends Resource
                     ->label('Price')
                     ->money('INR')
                     ->sortable(),
+                TextColumn::make('hsn_code')
+                    ->label('HSN / GST')
+                    ->state(fn (Product $record): string => ($record->hsn_code ?: '0902') . ' · ' . rtrim(rtrim(number_format((float) ($record->tax_rate_percent ?? 5), 2), '0'), '.') . '%')
+                    ->badge()
+                    ->color('gray')
+                    ->toggleable(),
                 TextColumn::make('stock')
                     ->label('Stock')
                     ->state(fn (Product $record): int => (int) $record->variants->sum(fn ($v) => $v->inventory?->quantity_on_hand ?? 0))

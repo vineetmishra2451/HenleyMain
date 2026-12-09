@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\RazorpayWebhookController;
 use App\Http\Controllers\Api\StorefrontAuthController;
 use App\Http\Controllers\Api\StorefrontContentController;
+use App\Http\Controllers\BillingDocumentController;
 use Illuminate\Support\Facades\Route;
 
 // Public Storefront Configuration, Catalog & Utilities
@@ -32,6 +33,10 @@ Route::prefix('account')->group(function (): void {
     Route::get('/dashboard', [StorefrontAuthController::class, 'dashboard'])->name('api.account.dashboard');
     Route::post('/referral-code', [StorefrontAuthController::class, 'updateReferralCode'])->name('api.account.referral-code');
     Route::post('/addresses', [StorefrontAuthController::class, 'storeAddress'])->name('api.account.addresses.store');
+    Route::get('/invoices/{invoice}/print', [BillingDocumentController::class, 'printInvoice'])->name('api.account.invoices.print');
+    Route::get('/invoices/{invoice}/pdf', [BillingDocumentController::class, 'downloadInvoicePdf'])->name('api.account.invoices.pdf');
+    Route::get('/credit-notes/{creditNote}/print', [BillingDocumentController::class, 'printCreditNote'])->name('api.account.credit-notes.print');
+    Route::get('/credit-notes/{creditNote}/pdf', [BillingDocumentController::class, 'downloadCreditNotePdf'])->name('api.account.credit-notes.pdf');
 });
 
 // Checkout, Order Tracking & Razorpay Payment Gateway

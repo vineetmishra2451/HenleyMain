@@ -34,6 +34,8 @@ class Vendor extends Model
         'legal_name',
         'slug',
         'gstin',
+        'billing_state',
+        'invoice_prefix',
         'email',
         'phone',
         'address',

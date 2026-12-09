@@ -15,12 +15,14 @@ use App\Filament\Admin\Resources\Vendors\RelationManagers\ProductsRelationManage
 use App\Filament\Admin\Resources\Vendors\RelationManagers\VendorPerformanceRelationManager;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Support\IndianStates;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -77,8 +79,18 @@ class VendorResource extends Resource
                             ->unique(Vendor::class, 'slug', ignoreRecord: true),
                         TextInput::make('gstin')
                             ->label('GSTIN / Tax ID')
-                            ->maxLength(20)
+                            ->maxLength(15)
                             ->placeholder('e.g. 19AAAAA0000A1Z5'),
+                        Select::make('billing_state')
+                            ->label('GST Billing State')
+                            ->options(IndianStates::selectOptions())
+                            ->searchable()
+                            ->helperText('Origin state when vendor-wise invoicing is enabled'),
+                        TextInput::make('invoice_prefix')
+                            ->label('Vendor Invoice Prefix')
+                            ->maxLength(12)
+                            ->placeholder('e.g. V01 or DARJ')
+                            ->helperText('Used for vendor sequential GST invoice numbers'),
                         TextInput::make('commission_rate')
                             ->label('Platform Commission (%)')
                             ->numeric()

@@ -6,7 +6,11 @@ import Footer from "@/components/Footer";
 import Button from "@/components/Button";
 import { useCart } from "@/components/CartProvider";
 import { apiFetch } from "@/utils/apiClient";
-import { getAuthenticatedUser, fetchAccountDashboard } from "@/utils/authService";
+import {
+  getAuthenticatedUser,
+  fetchAccountDashboard,
+  buildAuthenticatedBillingUrl,
+} from "@/utils/authService";
 import {
   getSavedLocation,
   checkPincodeAvailability,
@@ -43,11 +47,21 @@ interface StorefrontConfig {
   };
 }
 
+interface ConfirmedInvoice {
+  id: number;
+  invoiceNumber: string;
+  invoiceType: string;
+  grandTotal: number;
+  pdfPath: string;
+  printPath: string;
+}
+
 interface ConfirmedOrder {
   orderNumber: string;
   paymentId?: string;
   paymentStatus: string;
   grandTotal: number;
+  invoices?: ConfirmedInvoice[];
 }
 
 interface RazorpayResponse {
@@ -110,6 +124,11 @@ export default function CheckoutPage() {
   const [shippingState, setShippingState] = useState("");
   const [shippingPin, setShippingPin] = useState("");
   const [locationResult, setLocationResult] = useState<LocationServiceResult | null>(null);
+
+  // B2B GST Invoice state
+  const [isB2bPurchase, setIsB2bPurchase] = useState(false);
+  const [businessName, setBusinessName] = useState("");
+  const [buyerGstin, setBuyerGstin] = useState("");
 
   // Referral state
   const [referralInput, setReferralInput] = useState("");
@@ -271,6 +290,18 @@ export default function CheckoutPage() {
       return;
     }
 
+    const cleanGstin = buyerGstin.trim().toUpperCase();
+    if (isB2bPurchase) {
+      if (!businessName.trim() || businessName.trim().length < 2) {
+        setCheckoutError("Please enter your registered Business / Company Name for the B2B GST invoice.");
+        return;
+      }
+      if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(cleanGstin)) {
+        setCheckoutError("Please enter a valid 15-character Indian GSTIN (e.g. 27AABCU9603R1ZM).");
+        return;
+      }
+    }
+
     // Always verify PIN code with backend right before order creation
     const pinCheck = await checkPincodeAvailability(shippingPin);
     setLocationResult(pinCheck);
@@ -301,6 +332,7 @@ export default function CheckoutPage() {
           status: string;
           paymentStatus: string;
           grandTotal: number;
+          invoices?: ConfirmedInvoice[];
         };
         razorpay: {
           key_id: string;
@@ -329,6 +361,13 @@ export default function CheckoutPage() {
           payment_method: paymentMethod,
           referral_code: appliedReferral?.valid ? appliedReferral.code : undefined,
           use_wallet_credit: useWalletCredit,
+          b2b: isB2bPurchase
+            ? {
+                is_b2b: true,
+                business_name: businessName.trim(),
+                gstin: cleanGstin,
+              }
+            : { is_b2b: false },
           items: lineItems,
         }),
       });
@@ -341,6 +380,7 @@ export default function CheckoutPage() {
           orderNumber: orderRes.order.orderNumber,
           paymentStatus: orderRes.order.paymentStatus,
           grandTotal: orderRes.order.grandTotal,
+          invoices: orderRes.order.invoices,
         });
         setIsProcessing(false);
         return;
@@ -375,6 +415,7 @@ export default function CheckoutPage() {
                 paymentId: string;
                 paymentStatus: string;
                 grandTotal: number;
+                invoices?: ConfirmedInvoice[];
               };
             }>("/api/checkout/verify-payment", {
               method: "POST",
@@ -393,6 +434,7 @@ export default function CheckoutPage() {
               paymentId: verifyRes.order.paymentId,
               paymentStatus: verifyRes.order.paymentStatus,
               grandTotal: verifyRes.order.grandTotal,
+              invoices: verifyRes.order.invoices,
             });
           } catch (verifyErr) {
             setCheckoutError(
@@ -468,7 +510,11 @@ export default function CheckoutPage() {
           <p className="text-sm text-charcoal/70 leading-relaxed">
             Consignment order{" "}
             <span className="font-mono font-bold text-maroon">{confirmedOrder.orderNumber}</span>{" "}
-            has been recorded for dispatch.
+            has been recorded for dispatch. A copy of your GST Tax Invoice is emailed to your address and available under{" "}
+            <a href="/account" className="underline text-maroon font-medium">
+              My Orders
+            </a>
+            .
             {confirmedOrder.paymentId && (
               <>
                 <br />
@@ -479,6 +525,47 @@ export default function CheckoutPage() {
               </>
             )}
           </p>
+
+          {confirmedOrder.invoices && confirmedOrder.invoices.length > 0 && (
+            <div className="p-5 bg-white border border-border rounded-2xl text-left space-y-3">
+              <p className="text-xs font-sans font-semibold uppercase tracking-wider text-maroon">
+                GST Tax Invoice Ready
+              </p>
+              <div className="space-y-2.5">
+                {confirmedOrder.invoices.map((inv) => (
+                  <div
+                    key={inv.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-sand/30 border border-border/70 text-xs font-sans"
+                  >
+                    <div>
+                      <p className="font-mono font-bold text-charcoal">{inv.invoiceNumber}</p>
+                      <p className="text-[11px] text-charcoal/60">
+                        {inv.invoiceType.toUpperCase()} GST Invoice · ₹{inv.grandTotal.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={buildAuthenticatedBillingUrl(inv.printPath)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-lg border border-border bg-white text-charcoal hover:border-maroon hover:text-maroon font-medium transition"
+                      >
+                        View Invoice
+                      </a>
+                      <a
+                        href={buildAuthenticatedBillingUrl(inv.pdfPath)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-maroon text-ivory hover:bg-maroon/90 font-medium transition"
+                      >
+                        Download PDF
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {myCode && (
             <div className="p-6 bg-sand/50 border border-border rounded-2xl text-left space-y-3">
@@ -619,6 +706,16 @@ export default function CheckoutPage() {
                       />
                     </div>
                     <div>
+                      <label className="block text-charcoal/70 mb-1 font-medium">State (for GST)</label>
+                      <input
+                        type="text"
+                        value={shippingState}
+                        onChange={(e) => setShippingState(e.target.value)}
+                        placeholder="e.g. West Bengal, Maharashtra"
+                        className="w-full h-10 px-3 bg-white border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
                       <label className="block text-charcoal/70 mb-1 font-medium">PIN Code *</label>
                       <input
                         type="text"
@@ -631,6 +728,60 @@ export default function CheckoutPage() {
                         className="w-full h-10 px-3 bg-white border border-border rounded-lg font-mono text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
                       />
                     </div>
+                  </div>
+
+                  {/* B2B GSTIN Billing Option */}
+                  <div className="pt-3 border-t border-border/70 space-y-3">
+                    <label className="flex items-start gap-2.5 cursor-pointer text-xs font-sans">
+                      <input
+                        type="checkbox"
+                        checked={isB2bPurchase}
+                        onChange={(e) => setIsB2bPurchase(e.target.checked)}
+                        className="mt-0.5 rounded border-border text-maroon focus:ring-maroon"
+                      />
+                      <span>
+                        <span className="font-semibold text-charcoal block">
+                          Buying for a business? Add GSTIN for a B2B Tax Invoice
+                        </span>
+                        <span className="text-[11px] text-charcoal/60">
+                          Claim Input Tax Credit (ITC) with a GST-compliant B2B invoice carrying your registered business name and GSTIN.
+                        </span>
+                      </span>
+                    </label>
+
+                    {isB2bPurchase && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-white border border-border/80 rounded-xl text-xs font-sans">
+                        <div>
+                          <label className="block text-charcoal/70 mb-1 font-medium">
+                            Business / Company Legal Name *
+                          </label>
+                          <input
+                            type="text"
+                            required={isB2bPurchase}
+                            value={businessName}
+                            onChange={(e) => setBusinessName(e.target.value)}
+                            placeholder="e.g. Acme Hospitality Pvt. Ltd."
+                            className="w-full h-10 px-3 bg-ivory/40 border border-border rounded-lg text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-charcoal/70 mb-1 font-medium">
+                            15-Digit GSTIN *
+                          </label>
+                          <input
+                            type="text"
+                            required={isB2bPurchase}
+                            maxLength={15}
+                            value={buyerGstin}
+                            onChange={(e) =>
+                              setBuyerGstin(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, ""))
+                            }
+                            placeholder="27AABCU9603R1ZM"
+                            className="w-full h-10 px-3 bg-ivory/40 border border-border rounded-lg font-mono uppercase text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:border-maroon"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {locationResult && !locationResult.serviceable && (

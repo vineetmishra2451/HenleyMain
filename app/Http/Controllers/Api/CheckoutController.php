@@ -19,12 +19,15 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\InvoiceService;
 use App\Services\PostalLocationService;
 use App\Services\RazorpayService;
 use App\Services\ReferralProgramService;
+use App\Support\IndianStates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -100,6 +103,15 @@ class CheckoutController extends Controller
             'referral_code' => ['nullable', 'string', 'max:40'],
             'use_wallet_credit' => ['nullable', 'boolean'],
             'customer_notes' => ['nullable', 'string', 'max:500'],
+            'b2b.is_b2b' => ['nullable', 'boolean'],
+            'b2b.business_name' => ['nullable', 'required_if:b2b.is_b2b,true', 'string', 'min:2', 'max:180'],
+            'b2b.gstin' => [
+                'nullable',
+                'required_if:b2b.is_b2b,true',
+                'string',
+                'size:15',
+                'regex:/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i',
+            ],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id' => ['required', 'string', 'max:120'],
             'items.*.name' => ['required', 'string', 'max:180'],
@@ -183,6 +195,7 @@ class CheckoutController extends Controller
                 'unit_price' => $unitPrice,
                 'quantity' => $qty,
                 'line_total' => $lineTotal,
+                'gst_rate' => ($product && $product->tax_rate_percent !== null) ? (float) $product->tax_rate_percent : null,
             ];
         }
 
@@ -205,17 +218,41 @@ class CheckoutController extends Controller
             $appliedReferralCode = $refValidation['code'];
         }
 
-        // 4. Compute shipping & GST using Admin Platform Settings
+        // 4. Compute shipping & product-wise GST using Admin Platform Settings
         $freeThresholdInr = round($this->settingFloat('free_shipping_threshold_paise', 150000) / 100, 2);
         $standardShippingInr = round($this->settingFloat('standard_shipping_rate_paise', 9000) / 100, 2);
-        $gstPercent = $this->settingFloat('default_gst_rate_percent', 5.0);
+        $defaultGstPercent = $this->settingFloat('default_gst_rate_percent', 5.0);
+        $taxMode = $this->settingString('tax_calculation_mode', 'exclusive');
 
         $discountedSubtotal = max(0.0, round($subtotal - $referralDiscount, 2));
         $shippingAmount = ($discountedSubtotal >= $freeThresholdInr || $discountedSubtotal <= 0)
             ? 0.0
             : $standardShippingInr;
-        $taxAmount = round($discountedSubtotal * ($gstPercent / 100), 2);
-        $preWalletTotal = round($discountedSubtotal + $shippingAmount + $taxAmount, 2);
+
+        $taxAmount = 0.0;
+        $safeSubtotal = max(0.01, $subtotal);
+        foreach ($resolvedLines as &$line) {
+            $rate = $line['gst_rate'] ?? $defaultGstPercent;
+            $lineShareDiscount = round($referralDiscount * ($line['line_total'] / $safeSubtotal), 2);
+            $netLine = max(0.0, round($line['line_total'] - $lineShareDiscount, 2));
+            if ($taxMode === 'inclusive' && $rate > 0) {
+                $base = round($netLine / (1 + ($rate / 100)), 2);
+                $lineTax = round($netLine - $base, 2);
+            } else {
+                $lineTax = round($netLine * ($rate / 100), 2);
+            }
+            $line['line_tax'] = $lineTax;
+            $taxAmount = round($taxAmount + $lineTax, 2);
+        }
+        unset($line);
+
+        $preWalletTotal = $taxMode === 'inclusive'
+            ? round($discountedSubtotal + $shippingAmount, 2)
+            : round($discountedSubtotal + $shippingAmount + $taxAmount, 2);
+
+        $buyerGstin = strtoupper(trim((string) ($validated['b2b']['gstin'] ?? '')));
+        $buyerBusinessName = trim((string) ($validated['b2b']['business_name'] ?? ''));
+        $isB2b = (bool) ($validated['b2b']['is_b2b'] ?? false) && $buyerGstin !== '' && IndianStates::isValidGstin($buyerGstin);
 
         $useWallet = (bool) ($validated['use_wallet_credit'] ?? false);
 
@@ -248,7 +285,10 @@ class CheckoutController extends Controller
                 $preWalletTotal,
                 $useWallet,
                 $isCod,
-                $requestedMethod
+                $requestedMethod,
+                $buyerBusinessName,
+                $buyerGstin,
+                $isB2b
             ): array {
                 $customerId = null;
                 $walletCreditApplied = 0.0;
@@ -287,6 +327,9 @@ class CheckoutController extends Controller
                     'name' => trim($validated['customer']['name']),
                     'email' => strtolower(trim($validated['customer']['email'])),
                     'phone' => trim($validated['customer']['phone']),
+                    'buyer_business_name' => $buyerBusinessName ?: null,
+                    'buyer_gstin' => $isB2b ? $buyerGstin : null,
+                    'is_b2b' => $isB2b,
                     'referral_code_applied' => $appliedReferralCode,
                     'wallet_credit_applied' => $walletCreditApplied,
                 ];
@@ -298,6 +341,9 @@ class CheckoutController extends Controller
                     'user_id' => $authUser?->id,
                     'customer_id' => $customerId,
                     'customer_snapshot' => $customerSnapshot,
+                    'buyer_business_name' => $buyerBusinessName ?: null,
+                    'buyer_gstin' => $isB2b ? $buyerGstin : null,
+                    'is_b2b' => $isB2b,
                     'shipping_address' => $shippingSnapshot,
                     'billing_address' => $shippingSnapshot,
                     'subtotal' => $subtotal,
@@ -323,7 +369,7 @@ class CheckoutController extends Controller
                         'sku' => $line['sku'],
                         'unit_price' => $line['unit_price'],
                         'quantity' => $line['quantity'],
-                        'line_tax' => 0.00,
+                        'line_tax' => $line['line_tax'] ?? 0.00,
                         'line_discount' => 0.00,
                         'line_total' => $line['line_total'],
                     ]);
@@ -437,6 +483,11 @@ class CheckoutController extends Controller
         /** @var Order $order */
         $order = $result['order'];
 
+        $generatedInvoices = [];
+        if ($result['razorpay'] === null) {
+            $generatedInvoices = $this->tryAutoGenerateInvoices($order);
+        }
+
         return response()->json([
             'success' => true,
             'requires_payment' => $result['razorpay'] !== null,
@@ -445,11 +496,15 @@ class CheckoutController extends Controller
                 'orderNumber' => $order->order_number,
                 'status' => $order->status->value,
                 'paymentStatus' => $order->payment_status->value,
+                'isB2b' => (bool) $order->is_b2b,
+                'buyerBusinessName' => $order->buyer_business_name,
+                'buyerGstin' => $order->buyer_gstin,
                 'subtotal' => (float) $order->subtotal,
                 'discountAmount' => (float) $order->discount_amount,
                 'shippingAmount' => (float) $order->shipping_amount,
                 'taxAmount' => (float) $order->tax_amount,
                 'grandTotal' => (float) $order->grand_total,
+                'invoices' => $generatedInvoices,
             ],
             'razorpay' => $result['razorpay'],
         ], 201);
@@ -506,7 +561,7 @@ class CheckoutController extends Controller
             $gatewayPaymentData
         );
 
-        $order->refresh();
+        $order->refresh()->load('invoices');
 
         return response()->json([
             'success' => true,
@@ -519,6 +574,14 @@ class CheckoutController extends Controller
                 'paymentStatus' => $order->payment_status->value,
                 'paymentId' => $validated['razorpay_payment_id'],
                 'grandTotal' => (float) $order->grand_total,
+                'invoices' => $order->invoices->map(fn ($inv): array => [
+                    'id' => $inv->id,
+                    'invoiceNumber' => $inv->invoice_number,
+                    'invoiceType' => $inv->invoice_type->value,
+                    'grandTotal' => (float) $inv->grand_total,
+                    'pdfPath' => "/api/account/invoices/{$inv->id}/pdf",
+                    'printPath' => "/api/account/invoices/{$inv->id}/print",
+                ])->values()->all(),
             ],
         ]);
     }
@@ -710,6 +773,45 @@ class CheckoutController extends Controller
                 }
             }
         });
+
+        // Automatically issue GST Tax Invoice(s) after verified payment settlement
+        $this->tryAutoGenerateInvoices($order->fresh());
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function tryAutoGenerateInvoices(?Order $order): array
+    {
+        if (! $order) {
+            return [];
+        }
+
+        try {
+            $invoiceService = app(InvoiceService::class);
+            $profile = $invoiceService->getCompanyBillingProfile();
+            if (! $profile['auto_generate_invoice']) {
+                return [];
+            }
+
+            $invoices = $invoiceService->generateForOrder($order, sendEmail: true);
+
+            return $invoices->map(fn ($inv): array => [
+                'id' => $inv->id,
+                'invoiceNumber' => $inv->invoice_number,
+                'invoiceType' => $inv->invoice_type->value,
+                'grandTotal' => (float) $inv->grand_total,
+                'pdfPath' => "/api/account/invoices/{$inv->id}/pdf",
+                'printPath' => "/api/account/invoices/{$inv->id}/print",
+            ])->values()->all();
+        } catch (\Throwable $e) {
+            Log::error('Automatic GST invoice generation failed for order', [
+                'order_number' => $order->order_number,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [];
+        }
     }
 
     private function deductInventoryForOrder(Order $order, ?int $actorId = null): void
