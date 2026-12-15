@@ -59,10 +59,11 @@ final class IndianStates
     {
         $options = [];
         foreach (self::STATES as $code => $name) {
-            if ($code === '28') {
+            $codeStr = str_pad((string) $code, 2, '0', STR_PAD_LEFT);
+            if ($codeStr === '28') {
                 continue; // 37 is active Andhra Pradesh GST code
             }
-            $options[$name] = "{$name} ({$code})";
+            $options[$name] = "{$name} ({$codeStr})";
         }
         asort($options);
 
@@ -112,7 +113,9 @@ final class IndianStates
 
         foreach (self::STATES as $code => $name) {
             if (strtolower($name) === $needle || str_contains($needle, strtolower($name))) {
-                return $code === '28' ? '37' : $code;
+                $codeStr = str_pad((string) $code, 2, '0', STR_PAD_LEFT);
+
+                return $codeStr === '28' ? '37' : $codeStr;
             }
         }
 
