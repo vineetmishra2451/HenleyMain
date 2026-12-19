@@ -87,7 +87,7 @@ class AppServiceProvider extends ServiceProvider
 
         // 1. Super Admin Universal Bypass via Gate::before
         Gate::before(function (User $user, string $ability): ?bool {
-            if ($user->role === UserRole::SUPER_ADMIN || $user->hasRole('super_admin')) {
+            if ($user->role === UserRole::SUPER_ADMIN || $user->hasRole(['super_admin', 'Super Admin'])) {
                 return true;
             }
 

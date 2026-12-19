@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Filament\Admin\Pages;
 
 use App\Models\Setting;
+use App\Services\ShiprocketService;
 use App\Support\IndianStates;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -209,10 +211,74 @@ class ManageSettings extends Page
                                     ]),
                             ]),
 
-                        // Tab 4: Shipping
-                        Tab::make('Shipping')
+                        // Tab 4: Shipping & Shiprocket
+                        Tab::make('Shipping & Shiprocket')
                             ->icon(Heroicon::OutlinedTruck)
                             ->schema([
+                                Section::make('Shiprocket Courier & Delivery Management')
+                                    ->description('Connect your Shiprocket API user credentials to push orders, auto-assign AWB numbers, schedule pickups, print labels, and receive live tracking webhooks.')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextInput::make('shiprocket_email')
+                                                    ->label('Shiprocket API User Email')
+                                                    ->email()
+                                                    ->placeholder('api-user@yourcompany.com')
+                                                    ->helperText('Create an API user in Shiprocket → Settings → API → Add New API User'),
+                                                TextInput::make('shiprocket_password')
+                                                    ->label('Shiprocket API Password')
+                                                    ->password()
+                                                    ->revealable()
+                                                    ->helperText('Stored securely in platform settings.'),
+                                            ]),
+                                        Grid::make(3)
+                                            ->schema([
+                                                TextInput::make('shiprocket_pickup_location')
+                                                    ->label('Default Pickup Location Name')
+                                                    ->default('Primary')
+                                                    ->helperText('Must match the exact Pickup Address Nickname in Shiprocket'),
+                                                TextInput::make('shiprocket_pickup_pincode')
+                                                    ->label('Origin Warehouse PIN Code')
+                                                    ->default('734001')
+                                                    ->maxLength(6),
+                                                TextInput::make('shiprocket_channel_id')
+                                                    ->label('Shiprocket Channel ID (Optional)')
+                                                    ->placeholder('Leave blank for Custom/Adhoc'),
+                                            ]),
+                                        Grid::make(4)
+                                            ->schema([
+                                                TextInput::make('shiprocket_default_weight_kg')
+                                                    ->label('Default Weight (kg)')
+                                                    ->numeric()
+                                                    ->step('0.05')
+                                                    ->default('0.5'),
+                                                TextInput::make('shiprocket_default_length_cm')
+                                                    ->label('Length (cm)')
+                                                    ->numeric()
+                                                    ->default('15'),
+                                                TextInput::make('shiprocket_default_breadth_cm')
+                                                    ->label('Breadth (cm)')
+                                                    ->numeric()
+                                                    ->default('15'),
+                                                TextInput::make('shiprocket_default_height_cm')
+                                                    ->label('Height (cm)')
+                                                    ->numeric()
+                                                    ->default('10'),
+                                            ]),
+                                        Grid::make(2)
+                                            ->schema([
+                                                TextInput::make('shiprocket_webhook_token')
+                                                    ->label('Shiprocket Webhook Secret Token (x-api-key)')
+                                                    ->password()
+                                                    ->revealable()
+                                                    ->helperText('Webhook URL to paste in Shiprocket: ' . url('/api/webhooks/shiprocket')),
+                                                Toggle::make('shiprocket_auto_assign_awb')
+                                                    ->label('Auto-Assign Courier & AWB on Dispatch')
+                                                    ->default(true)
+                                                    ->inline(false)
+                                                    ->helperText('Automatically request the recommended Shiprocket courier AWB when pushing an order.'),
+                                            ]),
+                                    ]),
                                 Section::make('Air Logistics & Freight Tariffs')
                                     ->description('Dispatch thresholds, flat rates, and origin fulfilment centres.')
                                     ->schema([
@@ -441,6 +507,33 @@ class ManageSettings extends Page
             ]);
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('testShiprocket')
+                ->label('Test Shiprocket Connection')
+                ->icon('heroicon-m-truck')
+                ->color('info')
+                ->action(function (): void {
+                    $this->save();
+                    try {
+                        $result = app(ShiprocketService::class)->testConnection();
+                        Notification::make()
+                            ->title('Shiprocket Connected')
+                            ->body($result['message'])
+                            ->success()
+                            ->send();
+                    } catch (\Throwable $e) {
+                        Notification::make()
+                            ->title('Shiprocket Connection Failed')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+                    }
+                }),
+        ];
+    }
+
     public function save(): void
     {
         $data = $this->form->getState();
@@ -450,7 +543,14 @@ class ManageSettings extends Page
                 in_array($key, ['store_name', 'brand_tagline', 'store_description', 'contact_email', 'contact_phone', 'support_hours', 'currency_symbol', 'currency_code'], true) => 'general',
                 in_array($key, ['gateway', 'razorpay_key_id', 'razorpay_key_secret', 'razorpay_webhook_secret', 'cod_enabled'], true) => 'payment',
                 in_array($key, ['mail_provider', 'mail_from_name', 'mail_from_address', 'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password'], true) => 'email',
-                in_array($key, ['shipping_origin_country', 'shipping_origin_city', 'free_shipping_threshold_paise', 'standard_shipping_rate_paise', 'express_shipping_rate_paise', 'international_shipping_enabled', 'blocked_pincodes'], true) => 'shipping',
+                in_array($key, [
+                    'shipping_origin_country', 'shipping_origin_city', 'free_shipping_threshold_paise',
+                    'standard_shipping_rate_paise', 'express_shipping_rate_paise', 'international_shipping_enabled',
+                    'blocked_pincodes', 'shiprocket_email', 'shiprocket_password', 'shiprocket_pickup_location',
+                    'shiprocket_pickup_pincode', 'shiprocket_channel_id', 'shiprocket_webhook_token',
+                    'shiprocket_default_weight_kg', 'shiprocket_default_length_cm', 'shiprocket_default_breadth_cm',
+                    'shiprocket_default_height_cm', 'shiprocket_auto_assign_awb',
+                ], true) => 'shipping',
                 in_array($key, [
                     'tax_calculation_mode', 'default_gst_rate_percent', 'hsn_default_tea', 'gstin_number',
                     'company_legal_name', 'company_pan', 'company_billing_state', 'company_billing_address',

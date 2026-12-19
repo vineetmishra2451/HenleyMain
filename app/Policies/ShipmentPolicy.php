@@ -12,21 +12,27 @@ class ShipmentPolicy
 {
     public function before(User $user, string $ability): ?bool
     {
-        if ($user->role === UserRole::SUPER_ADMIN || $user->hasRole('super_admin')) {
+        if ($user->role === UserRole::SUPER_ADMIN || $user->hasRole(['super_admin', 'Super Admin'])) {
             return true;
         }
 
         return null;
     }
 
+    private function isAdmin(User $user): bool
+    {
+        return in_array($user->role, [UserRole::SUPER_ADMIN, UserRole::ADMIN], true)
+            || $user->hasRole(['super_admin', 'Super Admin', 'admin', 'Admin']);
+    }
+
     public function viewAny(User $user): bool
     {
-        return $user->role === UserRole::ADMIN || $user->role === UserRole::VENDOR;
+        return $this->isAdmin($user) || $user->role === UserRole::VENDOR;
     }
 
     public function view(User $user, Shipment $shipment): bool
     {
-        if ($user->role === UserRole::ADMIN) {
+        if ($this->isAdmin($user)) {
             return true;
         }
 
@@ -37,9 +43,14 @@ class ShipmentPolicy
         return $shipment->order?->user_id === $user->id;
     }
 
+    public function create(User $user): bool
+    {
+        return $this->isAdmin($user) || $user->role === UserRole::VENDOR;
+    }
+
     public function update(User $user, Shipment $shipment): bool
     {
-        if ($user->role === UserRole::ADMIN) {
+        if ($this->isAdmin($user)) {
             return true;
         }
 
@@ -48,5 +59,10 @@ class ShipmentPolicy
         }
 
         return false;
+    }
+
+    public function delete(User $user, Shipment $shipment): bool
+    {
+        return $this->isAdmin($user);
     }
 }

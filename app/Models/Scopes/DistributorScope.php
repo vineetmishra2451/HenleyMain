@@ -29,7 +29,9 @@ class DistributorScope implements Scope
             return;
         }
 
-        if ($user->role === UserRole::SUPER_ADMIN || $user->role === UserRole::ADMIN) {
+        if ($user->role === UserRole::SUPER_ADMIN
+            || $user->role === UserRole::ADMIN
+            || $user->hasRole(['super_admin', 'Super Admin', 'admin', 'Admin'])) {
             return;
         }
 

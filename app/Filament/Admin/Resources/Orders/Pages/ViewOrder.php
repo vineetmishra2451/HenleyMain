@@ -9,10 +9,13 @@ use App\Filament\Admin\Resources\Orders\OrderResource;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Services\InvoiceService;
+use App\Services\ShiprocketService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Utilities\Get;
@@ -52,6 +55,42 @@ class ViewOrder extends ViewRecord
                 ->color('gray')
                 ->visible(fn (Order $record): bool => $record->invoices()->exists())
                 ->url(fn (Order $record): string => route('billing.invoices.pdf', $record->invoices()->firstOrFail()), shouldOpenInNewTab: true),
+            Action::make('shipViaShiprocket')
+                ->label(fn (Order $record): string => $record->shipments()->exists() ? 'Create Another Shipment' : 'Ship via Shiprocket')
+                ->icon('heroicon-m-truck')
+                ->color('info')
+                ->modalHeading(fn (Order $record): string => "Dispatch Order #{$record->order_number} via Shiprocket")
+                ->form([
+                    TextInput::make('pickup_location')
+                        ->label('Shiprocket Pickup Location')
+                        ->default(fn (): string => (string) (app(ShiprocketService::class)->getConfig()['pickup_location'] ?? 'Primary'))
+                        ->required(),
+                    TextInput::make('weight_kg')
+                        ->label('Package Weight (kg)')
+                        ->numeric()
+                        ->step('0.05')
+                        ->default(fn (): float => (float) (app(ShiprocketService::class)->getConfig()['default_weight_kg'] ?? 0.5))
+                        ->required(),
+                    Toggle::make('auto_assign_awb')
+                        ->label('Auto-Assign Courier AWB Immediately')
+                        ->default(true),
+                ])
+                ->action(function (Order $record, array $data): void {
+                    try {
+                        $shipment = app(ShiprocketService::class)->createOrderShipment($record, $data);
+                        Notification::make()
+                            ->title("Dispatched via Shiprocket ({$shipment->shipment_number})")
+                            ->body($shipment->awb_code ? "AWB {$shipment->awb_code} ({$shipment->courier_name}) assigned." : "Shiprocket Shipment #{$shipment->shiprocket_shipment_id} created. Assign AWB in Deliveries.")
+                            ->success()
+                            ->send();
+                    } catch (\Throwable $e) {
+                        Notification::make()
+                            ->title('Shiprocket Dispatch Failed')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+                    }
+                }),
             Action::make('updateStatus')
                 ->label('Update Status')
                 ->icon('heroicon-m-arrow-path')

@@ -55,6 +55,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Catalog',
                 'Commerce',
+                'Logistics & Delivery',
                 'Billing & GST',
                 'Distribution',
                 'Reports',

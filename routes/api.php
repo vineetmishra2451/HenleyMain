@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\RazorpayWebhookController;
+use App\Http\Controllers\Api\ShiprocketWebhookController;
 use App\Http\Controllers\Api\StorefrontAuthController;
 use App\Http\Controllers\Api\StorefrontContentController;
 use App\Http\Controllers\BillingDocumentController;
@@ -50,3 +51,6 @@ Route::get('/orders/track', [CheckoutController::class, 'trackOrder'])->name('ap
 
 // Razorpay Server-to-Server Webhook (HMAC-SHA256 verified)
 Route::post('/webhooks/razorpay', [RazorpayWebhookController::class, 'handle'])->name('api.webhooks.razorpay');
+
+// Shiprocket Live Delivery Status Webhook
+Route::post('/webhooks/shiprocket', [ShiprocketWebhookController::class, 'handle'])->name('api.webhooks.shiprocket');
