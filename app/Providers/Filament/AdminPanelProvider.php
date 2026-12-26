@@ -58,6 +58,7 @@ class AdminPanelProvider extends PanelProvider
                 'Logistics & Delivery',
                 'Billing & GST',
                 'Distribution',
+                'Family Rewards',
                 'Reports',
                 'CMS',
                 'Administration',

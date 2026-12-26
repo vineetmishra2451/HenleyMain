@@ -36,8 +36,8 @@ const LEFT_NAV_LINKS: NavLink[] = [
 ];
 
 const RIGHT_NAV_LINKS: NavLink[] = [
+  { label: "Family Rewards", href: "/rewards" },
   { label: "Apothecary", href: "/brands/henley" },
-  { label: "Journal", href: "/story" },
   { label: "FAQ", href: "/faq" },
 ];
 

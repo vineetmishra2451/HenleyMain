@@ -23,6 +23,8 @@ export interface AuthUser {
   tier: string;
   memberSince: string;
   walletBalance: number;
+  rewardPointsBalance?: number;
+  rewardValueInr?: number;
   referralCode: string;
   emailVerified?: boolean;
 }
@@ -107,6 +109,8 @@ export interface AccountDashboardData {
   user: AuthUser;
   metrics: {
     walletBalance: number;
+    rewardPointsBalance?: number;
+    rewardValueInr?: number;
     activeOrdersCount: number;
     totalOrdersCount: number;
     referralEarnings: number;

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Button from "./Button";
 import LocationPromptModal from "./LocationPromptModal";
+import CustomerRewardsTab from "./CustomerRewardsTab";
 import {
   AuthUser,
   AccountDashboardData,
@@ -20,7 +21,8 @@ interface AccountDashboardProps {
 }
 
 export default function AccountDashboard({ user, onLogout }: AccountDashboardProps) {
-  const [activeTab, setActiveTab] = useState<"orders" | "addresses" | "referrals" | "profile">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "rewards" | "addresses" | "referrals" | "profile">("orders");
+  const [initialClaimCode, setInitialClaimCode] = useState<string>("");
   const [savedLocation, setSavedLocation] = useState<LocationServiceResult | null>(null);
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -59,11 +61,23 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
 
   useEffect(() => {
     setSavedLocation(getSavedLocation());
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      const claimParam = params.get("claim_code");
+      if (claimParam) {
+        setInitialClaimCode(claimParam.toUpperCase());
+        setActiveTab("rewards");
+      } else if (tabParam === "rewards") {
+        setActiveTab("rewards");
+      }
+    }
     loadDashboard();
   }, [loadDashboard]);
 
   const activeUser = dashboard?.user ?? user;
   const walletBalance = dashboard?.metrics.walletBalance ?? activeUser.walletBalance ?? 0;
+  const rewardPointsBalance = dashboard?.metrics.rewardPointsBalance ?? activeUser.rewardPointsBalance ?? 0;
   const orders = dashboard?.orders ?? [];
   const addresses = dashboard?.addresses ?? [];
   const transactions = dashboard?.walletTransactions ?? [];
@@ -240,6 +254,7 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
           <div className="flex border-b border-border/80 gap-6 sm:gap-8 overflow-x-auto text-xs sm:text-sm font-sans">
             {[
               { id: "orders", label: `Consignments & Orders (${orders.length})`, icon: "📦" },
+              { id: "rewards", label: `Family Rewards (${rewardPointsBalance.toLocaleString("en-IN")} pts)`, icon: "🏆" },
               { id: "addresses", label: `Saved Addresses (${addresses.length})`, icon: "📍" },
               { id: "referrals", label: "Connoisseur Circle & Wallet", icon: "🎁" },
               { id: "profile", label: "Personal Details", icon: "⚙️" },
@@ -247,7 +262,7 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id as "orders" | "addresses" | "referrals" | "profile")}
+                onClick={() => setActiveTab(tab.id as "orders" | "rewards" | "addresses" | "referrals" | "profile")}
                 className={`
                   pb-3.5 flex items-center gap-2 border-b-2 font-medium transition-all whitespace-nowrap cursor-pointer
                   ${
@@ -431,6 +446,15 @@ export default function AccountDashboard({ user, onLogout }: AccountDashboardPro
                 ))
               )}
             </div>
+          )}
+
+          {/* ── TAB 1B: FAMILY REWARDS ────────────────────────── */}
+          {activeTab === "rewards" && (
+            <CustomerRewardsTab
+              user={activeUser}
+              defaultAddress={addresses[0]}
+              initialClaimCode={initialClaimCode}
+            />
           )}
 
           {/* ── TAB 2: ADDRESSES ─────────────────────────────── */}

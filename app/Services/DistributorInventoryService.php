@@ -132,6 +132,15 @@ class DistributorInventoryService
                 'created_at' => now(),
             ]);
 
+            // Award Henley Family Rewards Distributor Purchase Points
+            app(RewardProgramService::class)->awardForDistributorPurchase(
+                distributor: $distributor,
+                variant: $variant,
+                quantity: $quantity,
+                actor: $actor,
+                notes: $notes,
+            );
+
             return $distInventory->fresh();
         });
     }
@@ -219,6 +228,17 @@ class DistributorInventoryService
                 'notes' => $notes ?: ($markDamaged ? 'Damaged stock write-off' : 'Recalled by Admin'),
                 'created_at' => now(),
             ]);
+
+            // Reverse Distributor Purchase Points for recalled stock
+            if (! $markDamaged) {
+                app(RewardProgramService::class)->reverseForDistributorRecall(
+                    distributor: $distributor,
+                    variant: $variant,
+                    quantity: $quantity,
+                    actor: $actor,
+                    notes: $notes,
+                );
+            }
 
             return $distInventory->fresh();
         });
@@ -384,6 +404,9 @@ class DistributorInventoryService
                 ]);
             }
 
+            // Award Henley Family Rewards Distributor Sale Points
+            app(RewardProgramService::class)->awardForDistributorSale($sale, $actor);
+
             return $sale->load('items');
         });
     }
@@ -522,6 +545,9 @@ class DistributorInventoryService
 
                 ProductUnitEvent::insert($unitEvents);
             }
+
+            // Reverse Distributor Sale Points for voided sale
+            app(RewardProgramService::class)->reverseForDistributorVoid($lockedSale, $admin);
 
             return $lockedSale->fresh('items');
         });

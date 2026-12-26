@@ -101,6 +101,17 @@
         <p>{{ $message }}</p>
 
         <div class="actions">
+            @if ($verified && ! empty($claimRewardUrl))
+                @if (! empty($rewardClaimed))
+                    <div style="padding:10px 14px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:12px;font-weight:600;border:1px solid #fde68a;">
+                        ★ Family Reward Points Already Claimed for This Pack
+                    </div>
+                @else
+                    <a href="{{ $claimRewardUrl }}" class="btn-primary" style="background:linear-gradient(135deg,#b45309,#d97706);color:#fff;">
+                        🎁 Claim +{{ $rewardPoints ?? 3 }} Henley Family Reward Points →
+                    </a>
+                @endif
+            @endif
             <a href="{{ $storefrontUrl }}" class="btn-primary">Visit Henley Store</a>
             <a href="{{ url('/distributor/login') }}" class="btn-muted">Distributor / Store Staff? Sign in to log sale</a>
         </div>

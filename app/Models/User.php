@@ -58,6 +58,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
         'is_active',
         'referral_code',
         'wallet_balance',
+        'reward_points_balance',
         'api_token',
         'last_login_at',
         'two_factor_secret',
@@ -88,6 +89,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail, Two
             'role' => UserRole::class,
             'is_active' => 'boolean',
             'wallet_balance' => 'decimal:2',
+            'reward_points_balance' => 'integer',
         ];
     }
 

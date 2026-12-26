@@ -49,6 +49,9 @@ class ProductUnit extends Model
         'customer_scan_count',
         'first_customer_scanned_at',
         'unlogged_sale_flagged_at',
+        'reward_claimed_by_user_id',
+        'reward_claimed_at',
+        'reward_points_awarded',
     ];
 
     protected function casts(): array
@@ -61,6 +64,8 @@ class ProductUnit extends Model
             'customer_scan_count' => 'integer',
             'first_customer_scanned_at' => 'datetime',
             'unlogged_sale_flagged_at' => 'datetime',
+            'reward_claimed_at' => 'datetime',
+            'reward_points_awarded' => 'integer',
         ];
     }
 

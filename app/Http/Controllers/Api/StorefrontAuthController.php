@@ -55,6 +55,8 @@ class StorefrontAuthController extends Controller
                 : 'Henley Member',
             'memberSince' => $user->created_at ? $user->created_at->format('Y') : now()->format('Y'),
             'walletBalance' => (float) $user->wallet_balance,
+            'rewardPointsBalance' => (int) ($user->reward_points_balance ?? 0),
+            'rewardValueInr' => round(((int) ($user->reward_points_balance ?? 0)) / 3, 2),
             'referralCode' => $referralCode,
             'emailVerified' => $user->email_verified_at !== null,
         ];
@@ -409,6 +411,8 @@ class StorefrontAuthController extends Controller
             'user' => $this->serializeUser($user),
             'metrics' => [
                 'walletBalance' => (float) $user->wallet_balance,
+                'rewardPointsBalance' => (int) ($user->reward_points_balance ?? 0),
+                'rewardValueInr' => round(((int) ($user->reward_points_balance ?? 0)) / 3, 2),
                 'activeOrdersCount' => $activeOrdersCount,
                 'totalOrdersCount' => count($orders),
                 'referralEarnings' => $referralEarnings,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\CheckoutController;
 use App\Http\Controllers\Api\RazorpayWebhookController;
+use App\Http\Controllers\Api\RewardController;
 use App\Http\Controllers\Api\ShiprocketWebhookController;
 use App\Http\Controllers\Api\StorefrontAuthController;
 use App\Http\Controllers\Api\StorefrontContentController;
@@ -15,6 +16,7 @@ Route::get('/storefront/config', [CheckoutController::class, 'config'])->name('a
 Route::get('/products', [StorefrontContentController::class, 'products'])->name('api.products.index');
 Route::get('/check-pincode', [StorefrontContentController::class, 'checkPincode'])->name('api.check-pincode');
 Route::get('/referral/validate', [StorefrontContentController::class, 'validateReferral'])->name('api.referral.validate');
+Route::get('/rewards/catalog', [RewardController::class, 'catalog'])->name('api.rewards.catalog');
 Route::post('/contact', [StorefrontContentController::class, 'contact'])->name('api.contact.store');
 Route::post('/newsletter', [StorefrontContentController::class, 'newsletter'])->name('api.newsletter.store');
 
@@ -38,6 +40,9 @@ Route::prefix('account')->group(function (): void {
     Route::get('/invoices/{invoice}/pdf', [BillingDocumentController::class, 'downloadInvoicePdf'])->name('api.account.invoices.pdf');
     Route::get('/credit-notes/{creditNote}/print', [BillingDocumentController::class, 'printCreditNote'])->name('api.account.credit-notes.print');
     Route::get('/credit-notes/{creditNote}/pdf', [BillingDocumentController::class, 'downloadCreditNotePdf'])->name('api.account.credit-notes.pdf');
+    Route::get('/rewards', [RewardController::class, 'accountSummary'])->name('api.account.rewards.summary');
+    Route::post('/rewards/claim-qr', [RewardController::class, 'claimQr'])->name('api.account.rewards.claim-qr');
+    Route::post('/rewards/redeem', [RewardController::class, 'redeem'])->name('api.account.rewards.redeem');
 });
 
 // Checkout, Order Tracking & Razorpay Payment Gateway

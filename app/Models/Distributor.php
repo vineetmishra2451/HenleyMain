@@ -42,6 +42,7 @@ class Distributor extends Model
         'address',
         'gstin',
         'commission_rate',
+        'reward_points_balance',
         'status',
         'notes',
     ];
@@ -53,6 +54,7 @@ class Distributor extends Model
             'status' => DistributorStatus::class,
             'address' => 'array',
             'commission_rate' => 'decimal:2',
+            'reward_points_balance' => 'integer',
         ];
     }
 

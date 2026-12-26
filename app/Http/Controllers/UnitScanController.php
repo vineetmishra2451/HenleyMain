@@ -12,6 +12,7 @@ use App\Filament\Distributor\Resources\Sales\SaleResource;
 use App\Models\ProductUnit;
 use App\Models\User;
 use App\Services\ProductUnitService;
+use App\Services\RewardProgramService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -89,6 +90,14 @@ class UnitScanController extends Controller
             ]);
         }
 
+        $rewardService = app(RewardProgramService::class);
+        $rule = $rewardService->resolvePackRule(
+            $unit->variant?->weight_grams,
+            $unit->variant?->option_label ?: $unit->variant?->product?->name
+        );
+        $claimPoints = $rule ? $rule->customer_points : 3;
+        $storefrontUrl = rtrim((string) env('STOREFRONT_URL', 'https://henleystore.netlify.app'), '/');
+
         return view('units.scan-popup', [
             'verified' => true,
             'title' => 'Verified Genuine Henley Product',
@@ -96,7 +105,10 @@ class UnitScanController extends Controller
                 . ($unit->variant?->option_label ? " ({$unit->variant->option_label})" : '')
                 . " · Code {$unit->unit_code}",
             'unit' => $unit,
-            'storefrontUrl' => env('STOREFRONT_URL', 'https://henleystore.netlify.app'),
+            'storefrontUrl' => $storefrontUrl,
+            'rewardPoints' => $claimPoints,
+            'rewardClaimed' => $unit->reward_claimed_at !== null,
+            'claimRewardUrl' => "{$storefrontUrl}/account?tab=rewards&claim_code=" . urlencode($unit->unit_code),
         ]);
     }
 }

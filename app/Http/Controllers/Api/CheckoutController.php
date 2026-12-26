@@ -23,6 +23,7 @@ use App\Services\InvoiceService;
 use App\Services\PostalLocationService;
 use App\Services\RazorpayService;
 use App\Services\ReferralProgramService;
+use App\Services\RewardProgramService;
 use App\Support\IndianStates;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -486,6 +487,11 @@ class CheckoutController extends Controller
         $generatedInvoices = [];
         if ($result['razorpay'] === null) {
             $generatedInvoices = $this->tryAutoGenerateInvoices($order);
+            try {
+                app(RewardProgramService::class)->awardForCustomerOrder($order);
+            } catch (\Throwable $e) {
+                Log::warning('Customer reward points award skipped on COD/wallet order', ['order' => $order->order_number, 'error' => $e->getMessage()]);
+            }
         }
 
         return response()->json([
@@ -774,8 +780,16 @@ class CheckoutController extends Controller
             }
         });
 
-        // Automatically issue GST Tax Invoice(s) after verified payment settlement
-        $this->tryAutoGenerateInvoices($order->fresh());
+        // Automatically issue GST Tax Invoice(s) and award Family Reward Points after verified payment settlement
+        $freshOrder = $order->fresh();
+        $this->tryAutoGenerateInvoices($freshOrder);
+        if ($freshOrder) {
+            try {
+                app(RewardProgramService::class)->awardForCustomerOrder($freshOrder);
+            } catch (\Throwable $e) {
+                Log::warning('Customer reward points award skipped on Razorpay settlement', ['order' => $freshOrder->order_number, 'error' => $e->getMessage()]);
+            }
+        }
     }
 
     /**
